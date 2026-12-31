@@ -1,6 +1,6 @@
 # robo-learning-lab
 
-ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較する。現在は開発用のローカル環境、引き継ぎツール、予算台帳まで整備済み。シミュレータの導入と実験はこれから行う。
+ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較する。ローカルでは LIBERO-Spatial の 1 タスクで描画、行動の記録と再生を確認できる。
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/robo-learning-lab/issues) で管理する。着手前に [作業ルール](AGENTS.md) と対象 Issue の完了条件を確認する。
 
@@ -45,6 +45,27 @@ make check
 トークン数は各回に使った分だけ入力する。不明な数は省略し、実測で 0 の場合だけ 0 を指定する。`usage` は計画変更前も含むモデル別の合計で、欠測があった項目は `null` になる。詳細は Git 管理外の `.local/handoffs/<番号>.jsonl` に保存する。別の端末に渡す場合は `show` の出力から必要な情報だけを共有する。
 
 ツールはテスト結果の申告を記録する。テスト実行、モデルの選択・呼び出し、GitHub の更新は各担当が行う。1 件の Issue には一度に 1 人が記録する。
+
+## LIBERO-Spatial を CPU で動かす
+
+Ubuntu 24.04（x86_64）、Python 3.12.3、Mesa のソフトウェア描画に対応した EGL を使用する。初回は公開の Python パッケージと [LIBERO のシーン資産](https://huggingface.co/datasets/lerobot/libero-assets) を取得する。データセット全体や学習済みモデルのダウンロードは不要。開発用の `.venv` とシミュレータ用の `.venv-libero` は分離している。
+
+```sh
+make libero-setup
+make libero-run
+make libero-replay
+.venv/bin/python src/lab/libero_run.py summary artifacts/libero/spatial-00
+```
+
+1. `libero-setup` で [固定版の依存関係](requirements/libero.txt) を導入し、対象タスクの資産を `.local/libero-assets/` に保存して SHA-256 を照合する。資産取得が途中で止まったら同じコマンドで再開できる。
+2. `libero-run` で [タスク設定](experiments/libero_spatial_00.toml) の名前と初期状態 ID を照合し、グリッパーを開いた状態で手先を 8 ステップ移動する。これは動作確認用の固定行動で、ボウルの把持や配置を行うポリシーは後続の実験で扱う。成否には環境の `is_success` を使う。
+3. `artifacts/libero/spatial-00/replay.html` をブラウザで開くと、同じディレクトリ内の正面・手首画像を手先位置や行動とともに再生できる。`result.json` に設定、版、初期画像と各ステップの画像のハッシュ、手先位置、行動、報酬、成否、終了理由が残る。
+4. `libero-replay` は同じ初期状態に保存済みの行動を再入力し、各画像、手先位置、報酬、成否、終了理由を照合する。同一の実行環境を前提とした厳密な比較で、描画ドライバが異なる環境では画像に差が出ることがある。
+5. `summary` には複数の出力ディレクトリを指定できる。集計にはシミュレータやネットワーク接続を使わない。
+
+記録先は上書きしない。再度実行するときは `make libero-run RUN=artifacts/libero/trial-02` のように新しい出力先を指定し、再生時にも同じ `RUN` を渡す。出力先は Git 管理外の `artifacts/` 以下に置く。
+
+行動は 7 次元で、各要素は −1 から 1 までの有限な数値に制限する。不正な行動は環境に渡さず `invalid_action` で停止する。時間制限はリセット開始から計測し、ステップの前後で判定する。処理中のネイティブ関数は強制中断しない。`timeout` や `invalid_action` ではそこまでの記録を保存して異常終了する。途中停止の分析には HTML と JSON を使う。
 
 ## 最初の問い
 

@@ -13,3 +13,20 @@ setup:
 
 check: setup
 	$(VENV_PYTHON) -I -m unittest discover -s tests -v
+
+SIM := .venv-libero/bin
+RUN ?= artifacts/libero/spatial-00
+
+.PHONY: libero-setup libero-run libero-replay
+libero-setup: setup
+	@test -x $(SIM)/python || $(PYTHON) -I -m venv .venv-libero
+	$(SIM)/python -m pip install uv==0.14.0
+	UV_CACHE_DIR=.local/uv-cache UV_CONCURRENT_DOWNLOADS=3 $(SIM)/uv pip install \
+		--python $(SIM)/python --torch-backend cpu -r requirements/libero.txt
+	$(SIM)/python src/lab/libero_assets.py
+
+libero-run:
+	$(SIM)/python src/lab/libero_run.py run "$(RUN)" < /dev/null
+
+libero-replay:
+	$(SIM)/python src/lab/libero_run.py replay "$(RUN)" < /dev/null

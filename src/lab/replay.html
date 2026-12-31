@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO-Spatial | 記録の再生</title>
+<style>
+  body { max-width: 760px; margin: 5vh auto; padding: 0 16px; background: #10191d;
+         color: #f0f5f6; font: 16px/1.6 system-ui, sans-serif }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem }
+  header, figcaption { color: #a4bdc5; font-size: .9rem }
+  main { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  figure { margin: 12px 0 }
+  img { width: 100%; border-radius: 8px; background: #24363d }
+  section { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums }
+  button { background: #80e0c7; border: 0; border-radius: 6px; padding: .6rem; min-width: 6em;
+           color: #10191d; cursor: pointer; font: inherit }
+  input { flex: 1; min-width: 0; accent-color: #80e0c7 }
+  pre { white-space: pre-wrap; color: #c5dbe3 }
+</style>
+<header>LIBERO-SPATIAL / 00</header>
+<h1>黒いボウルを皿に移す課題の動作確認</h1>
+<div id="result"></div>
+<main>
+  <figure><img id="front" alt="正面カメラ"><figcaption>正面カメラ</figcaption></figure>
+  <figure><img id="wrist" alt="手首カメラ"><figcaption>手首カメラ</figcaption></figure>
+</main>
+<section>
+  <button id="play">再生</button>
+  <input id="slider" type="range" min="0" value="0" aria-label="ステップ">
+  <output id="counter"></output>
+</section>
+<pre id="action"></pre>
+<script>
+  const run = __RECORD__;
+  const get = id => document.getElementById(id);
+  const slider = get("slider"), play = get("play"), count = run.steps.length;
+  get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
+  slider.max = count;
+  play.disabled = !count;
+  let timer;
+  function show(i) {
+    slider.value = i;
+    for (const camera of ["front", "wrist"]) {
+      get(camera).src = camera + "-" + String(i).padStart(3, "0") + ".png";
+    }
+    get("counter").textContent = i + " / " + count;
+    const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
+    get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
+      + "\n手先位置 (m)  [" + pos + "]";
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = "再生";
+  }
+  slider.oninput = () => { stop(); show(+slider.value); };
+  play.onclick = () => {
+    if (timer) return stop();
+    if (+slider.value === count) show(0);
+    play.textContent = "一時停止";
+    timer = setInterval(() => {
+      show(+slider.value + 1);
+      if (+slider.value === count) stop();
+    }, 350);
+  };
+  show(0);
+</script>
+</html>
