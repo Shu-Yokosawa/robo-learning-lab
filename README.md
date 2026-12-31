@@ -1,6 +1,6 @@
 # robo-learning-lab
 
-ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較する。現在は開発用のローカル環境と引き継ぎツールまで整備済み。シミュレータの導入と実験はこれから行う。
+ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較する。現在は開発用のローカル環境、引き継ぎツール、予算台帳まで整備済み。シミュレータの導入と実験はこれから行う。
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/robo-learning-lab/issues) で管理する。着手前に [作業ルール](AGENTS.md) と対象 Issue の完了条件を確認する。
 
@@ -81,6 +81,36 @@ RUA は [uni-robot-agent](https://github.com/Open-RUA/uni-robot-agent) の Direc
 - **標準はローカルと通常版 Google Colab 無料枠。** 必要な月だけ、税込の円建て支払総額を確定できる Colab の買い切りユニットを月合計 2,500 円以内で手動購入する案。500 円は予備。月額契約、自動補充、追加の従量課金 API は使わない。金額を確定できなければ購入しない。
 - 購入前に当月の支払額と未確定分を台帳で確認し、購入月に全額を計上する。GPU 時間の見積もりには実測したユニット消費を使い、購入額と二重計上しない。残高不足ならローカルに戻る。[Colab FAQ](https://research.google.com/colaboratory/faq.html) の通り GPU の種類・空き・連続稼働は保証されない。ノートブックから対話的に実行し、試行ごとに結果を退避する。
 - **厳守中は Compute Engine の従量課金を無効のままにする。** [予算通知](https://docs.cloud.google.com/billing/docs/how-to/budgets) には遅延があり、[支出上限機能](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) でも稼働中の計算・保存リソースに課金が続き得る。RoboDojo の要件が合わなければ、その月は起動せず、設定検証とログ解析まで進める。
+
+### ローカル台帳で承認と残高を確認する
+
+`tools/budget.py` は Git 管理外の `.local/ledger.sqlite3` を使う。クラウドへの接続、購入、ジョブ起動は行わない。プロジェクトで使う台帳を 1 つに決め、別の作業コピーで新規作成しない。
+
+```sh
+# 新規運用の初回のみ。既存の支出・予約がないことを確認してから実行する
+.venv/bin/python tools/budget.py init
+
+# 承認を求める前と実行直前に確認する
+.venv/bin/python tools/budget.py status
+```
+
+- 当月残額は 3,000 円から確定額と未確定の予約上限額を引いた金額。買い切りの購入にはさらに月 2,500 円の制限がある。`pending_operations` には前月以前の未確定分も表示する。計上月は実行直前に予約した日本時間の月で固定する。月をまたぐ実行は分割して改めて承認を取る。
+- **ユーザーの明示承認を得てから**、操作ごとに一意の ID と承認記録の参照 ID を使って最大額を確保する。`--approval` は手動で記録する参照先。ツールは承認の真正性や外部の請求を照合しない。未承認、上限不明、台帳の欠損・不整合、コマンド失敗時は実行を止める。台帳を紛失したら再初期化せず、記録を復元して照合する。
+- 予約後のタイムアウトや中断でも最大額を残す。実額確認後に一度だけ `settle` する。無課金を確認できた場合のみ 0 円で確定する。予約額を超えた請求も実額で記録でき、超過分は `overrun_yen` に表示される。超過時は以後の実行を止めて原因を調べる。
+
+以下は架空の購入と消費の記録例。実台帳にサンプルを登録しないこと。金額は税込円、ユニットは購入・消費で同じ整数単位を使う。端数は小さい単位に換算する。
+
+```sh
+# 10 単位の購入を承認された場合
+.venv/bin/python tools/budget.py reserve pack1 --kind purchase --max-yen 2000 --units 10 --approval ref1
+.venv/bin/python tools/budget.py settle pack1 --actual-yen 1980
+
+# 別途承認された 2 単位の使用分を先に差し引く
+.venv/bin/python tools/budget.py reserve job1 --kind consume --max-yen 0 --units 2 --purchase-id pack1 --approval ref2
+.venv/bin/python tools/budget.py status --purchase-id pack1
+```
+
+この例で確定額は 1,980 円、月の残額は 1,020 円、購入分の残りは 8 単位。`consume` は追加費用が 0 円と確認できた場合に限り、指定した単位数を即時に差し引く。失敗時も自動で戻さない。実際の残量・有効期限を提供元で確認し、不足時は停止する。その他の確定上限がある支出は `--kind charge` で予約し、購入と同様に精算する。
 
 ### 将来、従量課金を許容した場合の比較用試算
 
