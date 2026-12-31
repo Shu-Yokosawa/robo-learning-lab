@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -6,11 +7,58 @@ import tomllib
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import colab_trial as trial
+
+
+class NotebookTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        book = json.loads((ROOT / "notebooks/libero_colab.ipynb").read_text())
+        cls.cells = {
+            cell["metadata"]["id"]: compile("".join(cell["source"]), "libero_colab", "exec")
+            for cell in book["cells"] if cell["cell_type"] == "code"
+        }
+
+    def test_stop_before_any_install(self):
+        for confirmation, gpu in [("", "0"), ("yes", "0"), ("FREE-CPU", "1")]:
+            with patch("builtins.input", return_value=confirmation), \
+                 patch.dict(os.environ, {"COLAB_GPU": gpu}), \
+                 patch.object(subprocess, "run") as command, \
+                 patch.object(tempfile, "mkdtemp") as create:
+                with self.assertRaises(RuntimeError):
+                    exec(self.cells["trial"], {})
+                command.assert_not_called()
+                create.assert_not_called()
+
+    def test_confirmed_trial_uses_one_run_and_download_is_separate(self):
+        colab = Mock()
+        calls = []
+
+        def command(args, **kwargs):
+            calls.append(list(map(str, args)))
+            if "checkout" in args:
+                (kwargs["cwd"] / ".python-version").write_text("3.12.3")
+            return subprocess.CompletedProcess(args, 0)
+
+        with tempfile.TemporaryDirectory() as root, \
+             patch.dict(sys.modules, {"google.colab": colab}), \
+             patch.dict(os.environ, {"COLAB_GPU": "0", "COLAB_TPU_ADDR": ""}), \
+             patch.object(Path, "exists", return_value=False), \
+             patch.object(tempfile, "mkdtemp", return_value=root), \
+             patch("builtins.input", return_value="FREE-CPU"), \
+             patch.object(subprocess, "run", side_effect=command), \
+             patch.object(subprocess, "check_output", side_effect=lambda *a, **kw: calls[-1][-1]):
+            namespace = {}
+            exec(self.cells["trial"], namespace)
+            colab.files.download.assert_not_called()
+            exec(self.cells["download"], namespace)
+            colab.files.download.assert_called_once_with(str(Path(root) / "libero-spatial-00.zip"))
+        self.assertEqual(sum("tools/colab_trial.py" in call for call in calls), 1)
+        self.assertIn("--torch-backend", next(call for call in calls if "cpu" in call))
 
 
 class TransferTests(unittest.TestCase):

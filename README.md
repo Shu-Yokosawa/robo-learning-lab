@@ -67,6 +67,23 @@ make libero-replay
 
 行動は 7 次元で、各要素は −1 から 1 までの有限な数値に制限する。不正な行動は環境に渡さず `invalid_action` で停止する。時間制限はリセット開始から計測し、ステップの前後で判定する。処理中のネイティブ関数は強制中断しない。`timeout` や `invalid_action` ではそこまでの記録を保存して異常終了する。途中停止の分析には HTML と JSON を使う。
 
+## Colab 無料枠で 1 試行を持ち帰る
+
+[Colab でノートブックを開く](https://colab.research.google.com/github/Shu-Yokosawa/robo-learning-lab/blob/main/notebooks/libero_colab.ipynb) ・ [GitHub で内容を見る](notebooks/libero_colab.ipynb)
+
+1. **接続前**にローカルの `.venv/bin/python tools/budget.py status` で当月の支出と未確定額を確認する。通常版 Colab の無料 CPU で、追加課金も有料ユニットの消費もないと確認できる場合だけ接続する。契約・残高・利用制限はノートブックから照合できない。判断できない場合はローカルで続ける。[Google の利用制限](https://research.google.com/colaboratory/faq.html) も参照。
+2. CPU ランタイムを選び、最初のコードセルで確認後に `FREE-CPU` と入力する。ランタイム自体はセルの実行開始時に起動し得る。入力はセットアップ前の確認で、課金の承認には使わない。
+3. 上から順に実行し、最後のセルで `libero-spatial-00.zip` を保存する。ダウンロード完了後にランタイムを切断・削除する。Drive、API キー、課金用のアカウント連携は不要。ノートブックは Git の固定コミットを取得し、一時ディレクトリに Python 3.12.3 と CPU 版の依存を導入する。
+4. 手元の `.venv-libero` を用いてローカルに取り込む。初めての環境では先に `make libero-setup` を実行する。
+
+```sh
+.venv-libero/bin/python tools/colab_trial.py import ~/Downloads/libero-spatial-00.zip artifacts/libero/colab-01
+```
+
+画像の数と各画素のハッシュを確認してから、集計結果を出力し、ローカルのテンプレートで `artifacts/libero/colab-01/replay.html` を生成する。既存の出力先は上書きしない。別の試行では保存先を変更する。ブラウザのダウンロード先が異なる場合は ZIP のパスも調整する。
+
+`runtime.json` の `setup_seconds` はコード取得から環境準備まで、`run_seconds` はシミュレータの起動から記録保存までの秒数。`peak_rss_mib` は Python 実行プロセスの最大常駐メモリ。GPU 名と搭載メモリは取得できる場合のみ記録する。今回の描画は CPU を使う。消費ユニットなど計測できない値は `null` とし、0 とは区別する。手元の試行は `source=local` で区別する。
+
 ## 最初の問い
 
 **皿と小鉢の間の黒いボウルを皿に移せるか。つかみ損ねたとき、画像を見てやり直す判断で成功は増えるか。**
