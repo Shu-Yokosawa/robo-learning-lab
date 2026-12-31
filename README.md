@@ -1,8 +1,50 @@
 # robo-learning-lab
 
-ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較するための実験計画。2026-12-31 時点では設計段階。環境構築、クラウド契約、実験は未実施。
+ロボット操作をシミュレーションで試し、同じ課題に対する VLA と RUA の挙動、失敗原因、実行費用を比較する。現在は開発用のローカル環境と引き継ぎツールまで整備済み。シミュレータの導入と実験はこれから行う。
 
 タスクと進捗は [GitHub Issues](https://github.com/Shu-Yokosawa/robo-learning-lab/issues) で管理する。着手前に [作業ルール](AGENTS.md) と対象 Issue の完了条件を確認する。
+
+## 開発環境を確認する
+
+Linux、Git、Make、Python 3.12.3（`venv` を含む）を使用する。リポジトリ直下で実行する。
+
+```sh
+make check
+```
+
+`make check` は `.python-version` のバージョンを確認し、初回は `.venv` を作ってからテストを実行する。環境作成だけなら `make setup` を使う。開発ツールの依存は標準ライブラリのみで、パッケージのダウンロードやクラウドへの接続は行わない。シミュレータ用の依存関係は別環境で管理する。
+
+### Issue 単位でモデル間の作業を引き継ぐ
+
+上位モデルが `plan` に仕様と合格条件を残し、軽量モデルが `show` で確認する。軽量モデルは実装または修正後にテストを実行し、`record` で結果を記録する。以下は架空の Issue 9999 とモデル名を使った例。実際の作業では番号、モデル名、対象ファイル、実測値に置き換える。
+
+```sh
+.venv/bin/python tools/handoff.py plan 9999 --model planner \
+  --goal '初期状態を再現する' --file src/lab/reset.py --file tests/test_reset.py \
+  --accept '同じ ID で初期状態が一致し、make check が通る'
+.venv/bin/python tools/handoff.py show 9999
+
+# 初回のテストで失敗した場合
+.venv/bin/python tools/handoff.py record 9999 --model worker \
+  --failure test_reset:mismatch --result 'make check で初期状態の比較だけ失敗'
+
+# 修正後に合格した場合
+.venv/bin/python tools/handoff.py record 9999 --model worker \
+  --pass --result 'make check 全件合格' --input-tokens 420 --output-tokens 95
+```
+
+| 出力の `next` | 次の担当と作業 |
+| --- | --- |
+| `implement` | 軽量モデルが計画に従って実装する |
+| `fix` | 軽量モデルが失敗箇所を修正して再検証する |
+| `review` | 修正を停止する。上位モデルが原因を調べ、`plan` で計画を改める |
+| `done` | 受入条件と差分を確認し、GitHub Issue に検証結果を記録する |
+
+同じ失敗には毎回同じ `--failure` ID を付ける。2 回連続で同じ失敗、または初回実装後の修正 2 回を使い切っても失敗した場合は `review` になる。この状態では `record` を拒否し、`show` も結果を表示して終了コード 1 を返す。自動処理では終了コードと `next` の両方を確認する。
+
+トークン数は各回に使った分だけ入力する。不明な数は省略し、実測で 0 の場合だけ 0 を指定する。`usage` は計画変更前も含むモデル別の合計で、欠測があった項目は `null` になる。詳細は Git 管理外の `.local/handoffs/<番号>.jsonl` に保存する。別の端末に渡す場合は `show` の出力から必要な情報だけを共有する。
+
+ツールはテスト結果の申告を記録する。テスト実行、モデルの選択・呼び出し、GitHub の更新は各担当が行う。1 件の Issue には一度に 1 人が記録する。
 
 ## 最初の問い
 
