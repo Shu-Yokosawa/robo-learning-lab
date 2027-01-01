@@ -42,6 +42,7 @@ HOLDOUT ?= artifacts/holdout-01
 CHALLENGE ?= artifacts/challenge-01
 REOBSERVE ?= artifacts/reobserve-01
 REOBSERVE_FRONT ?= artifacts/reobserve-front-01
+COOKIE_HOLDOUT ?= artifacts/cookie-holdout-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -114,3 +115,13 @@ rua-reobserve-front:
 rua-reobserve-review:
 	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE)" --review "$(CHALLENGE)"
 	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE_FRONT)" --review "$(CHALLENGE)"
+
+.PHONY: cookie-holdout cookie-holdout-resume cookie-holdout-review
+cookie-holdout:
+	$(SIM)/python -u src/lab/cookie_holdout.py "$(COOKIE_HOLDOUT)" < /dev/null
+
+cookie-holdout-resume:
+	$(SIM)/python -u src/lab/cookie_holdout.py "$(COOKIE_HOLDOUT)" --resume < /dev/null
+
+cookie-holdout-review:
+	$(SIM)/python -u src/lab/cookie_holdout.py "$(COOKIE_HOLDOUT)" --review
