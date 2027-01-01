@@ -9,6 +9,7 @@ import challenge
 import holdout
 import libero_run as lab
 import recovery_suite
+import regrasp
 import regrasp_holdout as run
 import regrasp_review
 import smolvla_review
@@ -73,12 +74,18 @@ def compare(base, hybrid):
 
 
 def evaluate_pair(root, meta, state):
-    trial = run.trial_meta(meta, state)
+    return evaluate_trial(root, run.trial_meta(meta, state))
+
+
+def evaluate_trial(root, trial, *, controller=regrasp.RegraspAndPlace, extra_metrics=None):
+    state = trial["config"]["initial_state_id"]
     paths = [root / mode / f"state-{state}" for mode in holdout.MODES]
     base, hybrid = [holdout.read_trial(path, trial, mode)
                     for path, mode in zip(paths, holdout.MODES, strict=True)]
-    regrasp_review.audit(paths[1], hybrid)
+    regrasp_review.audit(paths[1], hybrid, controller=controller)
     row = compare(base, hybrid)
+    if extra_metrics:
+        row.update(extra_metrics(base, hybrid))
     row.update(baseline_last_20_on_plate=release(paths[0], base),
                last_20_on_plate=release(paths[1], hybrid))
     for prefix, path, record in zip(("baseline_", ""), paths, (base, hybrid), strict=True):
@@ -87,11 +94,11 @@ def evaluate_pair(root, meta, state):
     return row
 
 
-def summarize(rows):
-    if [r["state"] for r in rows] != list(run.STATES):
-        raise ValueError("Expected states 11 through 20 in order")
+def summarize(rows, *, states=run.STATES, prior=None):
+    if [r["state"] for r in rows] != list(states):
+        raise ValueError("Expected one pair per state in order")
     images = {r["initial_front"] for r in rows}
-    if len(images) != len(run.STATES) or images & prior_images():
+    if len(images) != len(states) or images & (prior_images() if prior is None else prior):
         raise ValueError("Duplicate initial image")
     counts = {key: sum(r[key] for r in rows) for key in (
         "baseline_success", "success", "recovered", "regressed", "intervened", "misses",
@@ -123,7 +130,11 @@ def review(root):
         row = evaluate_pair(root, meta, state)
         print(state, row["baseline_stage"], row["hybrid_stage"], row["retry_step"])
         rows.append(row)
-    report = dict(protocol=meta, totals=summarize(rows), trials=rows)
+    write_report(root, meta, rows, summarize(rows))
+
+
+def write_report(root, meta, rows, totals):
+    report = dict(protocol=meta, totals=totals, trials=rows)
     (root / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     challenge.write_csv(root, rows)
     template = Path(__file__).with_name("regrasp_compare.html").read_text()

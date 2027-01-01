@@ -50,6 +50,7 @@ REGRASP ?= artifacts/regrasp-01
 REGRASP_PLACE ?= artifacts/regrasp-place-01
 REGRASP_HOLDOUT ?= artifacts/regrasp-holdout-01
 WAIT_MODE ?= selective
+WAIT_HOLDOUT ?= artifacts/wait-holdout-01
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -188,3 +189,13 @@ wait-regrasp-resume:
 
 wait-regrasp-review:
 	$(SIM)/python -u src/lab/wait_regrasp_review.py "$(WAIT_REGRASP)" "$(COOKIE_HOLDOUT)" "$(REGRASP_PLACE)" "$(REGRASP_HOLDOUT)" --mode "$(WAIT_MODE)"
+
+.PHONY: wait-holdout wait-holdout-resume wait-holdout-review
+wait-holdout:
+	$(SIM)/python -u src/lab/wait_holdout.py "$(WAIT_HOLDOUT)" < /dev/null
+
+wait-holdout-resume:
+	$(SIM)/python -u src/lab/wait_holdout.py "$(WAIT_HOLDOUT)" --resume < /dev/null
+
+wait-holdout-review:
+	$(SIM)/python -u src/lab/wait_holdout_review.py "$(WAIT_HOLDOUT)"

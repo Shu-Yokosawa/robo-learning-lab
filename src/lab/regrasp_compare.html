@@ -17,7 +17,7 @@
   button { background: #80e0c7; color: #10191d }
   input { flex: 1; min-width: 120px; accent-color: #80e0c7 }
 </style>
-<header>LIBERO-SPATIAL / 03　配置 11〜20</header>
+<header id="suite"></header>
 <h1>クッキー箱から皿への移動</h1>
 <section>
   <select id="state" aria-label="配置"></select>
@@ -37,10 +37,12 @@
 <p>同じ操作数で比較します。先に終了した側は最終画像を保持します。各方式のリンクから操作の詳細を確認できます。</p>
 <script>
   const rows = __ROWS__, get = id => document.getElementById(id);
+  get("suite").textContent = "LIBERO-SPATIAL / 03　配置 " + rows[0].state + "〜" + rows.at(-1).state;
   const slider = get("slider"), play = get("play"), state = get("state"), jump = get("jump");
   let row, timer;
   for (const r of rows) {
-    const label = r.regressed ? "悪化" : r.recovered ? "復旧" : r.intervened ? "介入あり" : "介入なし";
+    const label = r.regressed ? "悪化" : r.recovered ? "復旧" : !r.success ? "両方失敗"
+      : r.intervened ? "介入あり" : r.detected_step != null ? "介入見送り" : "介入なし";
     state.add(new Option("配置 " + r.state + "　" + label, r.state));
   }
   function show(i) {
@@ -60,23 +62,28 @@
     stop();
     row = rows.find(r => r.state === +state.value);
     slider.max = Math.max(row.steps, row.baseline_steps);
-    jump.hidden = !row.intervened;
-    const events = [[row.interrupt_step, "空振りを検出"], [row.baseline_reclose_step, "単体が指を閉じ直す"],
+    const detected = row.detected_step ?? row.interrupt_step;
+    jump.hidden = detected == null;
+    const reasons = {misaligned: "横ずれで即時介入", second_miss: "再度の空振りで介入",
+      stalled: "待機上限で介入", self_grasp: "自力把持と推定し介入見送り", uncertain: "把持の可能性があり介入見送り"};
+    const events = [[detected, "空振りを検出"], [row.decision_step, reasons[row.wait_outcome]],
+                    [row.baseline_reclose_step, "単体が指を閉じ直す"],
                     [row.retry_step, "併用が再推論を開始"], [row.retry_lift_step, "再把持で持ち上げ"],
                     [row.reason === "retry_limit" ? row.steps : null, "再度の空振りで停止"]];
-    get("events").textContent = row.intervened ? events.filter(e => e[0] != null).sort((a,b) => a[0]-b[0])
+    get("events").textContent = detected != null ? events.filter(e => e[0] != null).sort((a,b) => a[0]-b[0])
       .map(([step, label]) => step + "　" + label).join(" ／ ") : "介入なし。終了まで両方式の操作と観測が一致しました。";
-    show(row.interrupt_step ?? 0);
+    show(detected ?? 0);
   };
   get("camera").onchange = () => show(+slider.value);
   slider.oninput = () => { stop(); show(+slider.value); };
-  jump.onclick = () => { stop(); show(row.interrupt_step); };
+  jump.onclick = () => { stop(); show(row.detected_step ?? row.interrupt_step); };
   play.onclick = () => {
     if (timer) return stop();
     if (+slider.value >= +slider.max) show(0);
     timer = setInterval(() => { show(+slider.value + 1); if (+slider.value >= +slider.max) stop(); }, 100);
   };
-  state.value = (rows.find(r => r.regressed || r.recovered) || rows[0]).state;
+  state.value = (rows.find(r => r.regressed || r.recovered) ||
+    rows.find(r => r.detected_step != null || !r.success) || rows[0]).state;
   state.onchange();
 </script>
 </html>
