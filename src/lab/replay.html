@@ -41,6 +41,9 @@
   if (run.mode === "smolvla") {
     get("result").textContent += `　SmolVLA ／ ${run.n_action_steps} ステップごとに再推論`;
   }
+  if (run.mode === "smolvla_rua") {
+    get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${run.recovery.decisions.length} 判断`;
+  }
   slider.max = count;
   play.disabled = !count;
   let timer;
@@ -53,10 +56,15 @@
     const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
     get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
       + "\n手先位置 (m)  [" + pos + "]";
-    if (i && run.mode === "smolvla") {
+    if (i && (run.mode === "smolvla" || run.mode === "smolvla_rua") && i <= run.predictions.length) {
       const raw = run.predictions[i-1].raw[6], grip = run.steps[i-1].action[6];
       const label = grip > 0 ? "閉じる" : grip < 0 ? "開く" : "目標を維持";
       get("action").textContent += `\nグリッパー  ${raw.toFixed(4)} → ${grip}（${label}）`;
+    }
+    if (run.mode === "smolvla_rua" && i > run.predictions.length) {
+      const j = i - run.predictions.length - 1;
+      const offset = run.recovery.offsets_px[j].map(v => v.toFixed(1)).join(", ");
+      get("action").textContent += `\nRUA  ${run.recovery.decisions[j].tool}　操作前のずれ (px)  [${offset}]`;
     }
   }
   function stop() {

@@ -35,6 +35,7 @@ PREDICTION ?= artifacts/smolvla/initial.json
 LOOP ?= artifacts/smolvla/loop-01
 COUNT ?= 1
 MOCK_RUN ?= artifacts/rua/mock-01
+RECOVERY ?= artifacts/rua/recovery-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -56,3 +57,13 @@ smolvla-review:
 
 rua-mock:
 	$(SIM)/python src/lab/rua.py "$(MOCK_RUN)" < /dev/null
+
+.PHONY: rua-vision-setup rua-recovery rua-release-check
+rua-vision-setup:
+	$(SIM)/python src/lab/rua_vision.py
+
+rua-recovery:
+	$(SIM)/python -u src/lab/recovery.py "$(RECOVERY)" "$(LOOP)/state-2" < /dev/null
+
+rua-release-check:
+	$(SIM)/python -u src/lab/release_check.py "$(RECOVERY)" < /dev/null

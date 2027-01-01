@@ -63,7 +63,7 @@ def observation(obs, task):
     return batch
 
 
-def rollout(directory, meta, policy, rng):
+def rollout(directory, meta, policy, rng, *, intervention=None):
     import numpy as np
     import torch
 
@@ -73,6 +73,12 @@ def rollout(directory, meta, policy, rng):
     directory.mkdir()
 
     def control(obs, *, deadline):
+        if intervention is not None:
+            from rua import public_observation
+
+            override = intervention(public_observation(obs, env.task_description), deadline=deadline)
+            if override is not None:
+                return override
         start = time.monotonic()
         with torch.inference_mode():
             batch = pre(observation(obs, env.task_description))
@@ -103,10 +109,13 @@ def rollout(directory, meta, policy, rng):
                   "task": env.task_description, "fps": env.control_freq,
                   "n_action_steps": model.config.n_action_steps, "cloud_cost_jpy": 0,
                   "predictions": predictions[:len(result["steps"])], **result}
+        if intervention is not None:
+            record.update(mode="smolvla_rua", recovery=intervention.report())
     lab.write_record(directory / "result.json", record)
     print(directory, result["reason"], len(result["steps"]), result["elapsed_seconds"], "s")
     if result["reason"] in ("timeout", "invalid_action"):
         raise SystemExit(1)
+    return record
 
 
 def pending(root, meta, count):
