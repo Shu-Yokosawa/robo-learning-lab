@@ -44,7 +44,12 @@
     get("result").textContent += `　SmolVLA ／ ${run.n_action_steps} ステップごとに再推論`;
   }
   if (run.mode === "smolvla_rua") {
-    get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${run.recovery.decisions.length} 判断`;
+    const decisions = run.recovery.decisions.length + Number(!!run.recovery.initial_decision);
+    get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${decisions} 判断`;
+    if (run.recovery.retry_step != null) {
+      const camera = run.recovery.camera === "front" ? "正面" : "手首";
+      get("result").textContent += `　再観測 ${run.recovery.observations.length} 回 ／ ${camera}で再試行`;
+    }
   }
   if (run.mode === "replay" || run.mode === "replay_rua") {
     get("result").textContent += `　外乱 ${run.fault} ／ 固定操作 ${run.replay_steps} ステップ`
@@ -66,6 +71,13 @@
       const raw = run.predictions[i-1].raw[6], grip = run.steps[i-1].action[6];
       const label = grip > 0 ? "閉じる" : grip < 0 ? "開く" : "目標を維持";
       get("action").textContent += `\nグリッパー  ${raw.toFixed(4)} → ${grip}（${label}）`;
+    }
+    if (run.mode === "smolvla_rua" && run.recovery.first_miss != null) {
+      if (i === run.recovery.first_miss) get("action").textContent += "\n手首で縁を検出できず再観測へ";
+      if (i > run.recovery.first_miss && i <= run.predictions.length) {
+        get("action").textContent += `\n再観測 ${i - run.recovery.first_miss} 回目`;
+        if (i === run.recovery.retry_step) get("action").textContent += " ／ RUA 再試行";
+      }
     }
     if (run.mode === "smolvla_rua" && i > run.predictions.length) {
       const j = i - run.predictions.length - 1;

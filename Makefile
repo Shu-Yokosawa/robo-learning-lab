@@ -40,6 +40,8 @@ SUITE ?= artifacts/rua/suite-01
 STATES ?= 0 1 2 3 4
 HOLDOUT ?= artifacts/holdout-01
 CHALLENGE ?= artifacts/challenge-01
+REOBSERVE ?= artifacts/reobserve-01
+REOBSERVE_FRONT ?= artifacts/reobserve-front-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -101,3 +103,14 @@ challenge-review:
 
 challenge-faults:
 	$(SIM)/python -u src/lab/fault_replay.py "$(CHALLENGE)" < /dev/null
+
+.PHONY: rua-reobserve rua-reobserve-front rua-reobserve-review
+rua-reobserve:
+	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE)" < /dev/null
+
+rua-reobserve-front:
+	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE_FRONT)" --front < /dev/null
+
+rua-reobserve-review:
+	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE)" --review "$(CHALLENGE)"
+	$(SIM)/python -u src/lab/reobserve.py "$(REOBSERVE_FRONT)" --review "$(CHALLENGE)"

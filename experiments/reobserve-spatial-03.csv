@@ -1,0 +1,3 @@
+baseline_success,success,reason,intervened,recovered,regressed,baseline_steps,vla_steps,rua_steps,baseline_seconds,seconds,cloud_cost_jpy,state,last_20_on_plate,final_gap_m,hand_rise_m,decisions,vision_calls,vision_input_tokens,vision_output_tokens,video_frames,max_frame_mae,camera,previous_steps,previous_seconds,total_steps,reobservations,retry_step,vision_answer,total_decisions,final_xy_m
+False,False,agent_finished,True,False,False,280,109,3,297.6869,133.8423,0,0,,,,4,1,92,1,113,1.969,wrist,96,112.4696,112,13,109,Yes,5,0.03472
+False,True,success,True,True,False,280,97,7,297.6869,117.8846,0,0,True,0.07929986342787743,0.09110116958618164,7,0,0,0,105,1.969,front,96,112.4696,104,1,97,,8,0.02225
