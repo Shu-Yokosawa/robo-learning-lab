@@ -76,7 +76,7 @@ def observation(directory, index):
     return obs
 
 
-def infer(directory, index):
+def load_policy(seed=42):
     os.environ.update(HF_HUB_OFFLINE="1", WANDB_MODE="disabled", TOKENIZERS_PARALLELISM="false")
     verify_files()
     import torch
@@ -84,9 +84,8 @@ def infer(directory, index):
     from lerobot.policies.smolvla.modeling_smolvla import SmolVLAConfig, SmolVLAPolicy
     from safetensors.torch import load_file
 
-    torch.set_num_threads(min(4, torch.get_num_threads()))
-    torch.manual_seed(42)
-    obs = observation(directory, index)
+    torch.set_num_threads(min(4, os.cpu_count() or 1))
+    torch.manual_seed(seed)
     path = MODELS / "policy"
     config = SmolVLAConfig.from_pretrained(path, local_files_only=True)
     config.device = "cpu"
@@ -100,17 +99,25 @@ def infer(directory, index):
         },
     )
     stats = load_file(path / "policy_preprocessor_step_5_normalizer_processor.safetensors")
+    model = SmolVLAPolicy.from_pretrained(
+        path, config=config, local_files_only=True, strict=True
+    ).float().eval()
+    return model, pre, post, stats
+
+
+def infer(directory, index):
+    import torch
+
+    obs = observation(directory, index)
+    model, pre, post, stats = load_policy()
     state = obs["observation.state"].clone()
     batch = pre(obs)
     expected = (state - stats["observation.state.mean"]) / (stats["observation.state.std"] + 1e-8)
     torch.testing.assert_close(batch["observation.state"], expected.unsqueeze(0))
     shapes = {k: list(v.shape) for k, v in batch.items() if torch.is_tensor(v)}
-    for key, feature in config.input_features.items():
+    for key, feature in model.config.input_features.items():
         if shapes.get(key) != [1, *feature.shape]:
             raise ValueError(f"Unexpected input shape: {key}")
-    model = SmolVLAPolicy.from_pretrained(
-        path, config=config, local_files_only=True, strict=True
-    ).float().eval()
     start = time.monotonic()
     with torch.inference_mode():
         raw = model.select_action(batch)

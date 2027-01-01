@@ -38,6 +38,9 @@
   if (run.mode === "rua_mock") {
     get("result").textContent += `　模擬 RUA ／ 判断 ${run.decisions.length} 回・再判断 ${run.retries} 回`;
   }
+  if (run.mode === "smolvla") {
+    get("result").textContent += `　SmolVLA ／ ${run.n_action_steps} ステップごとに再推論`;
+  }
   slider.max = count;
   play.disabled = !count;
   let timer;
@@ -50,6 +53,11 @@
     const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
     get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
       + "\n手先位置 (m)  [" + pos + "]";
+    if (i && run.mode === "smolvla") {
+      const raw = run.predictions[i-1].raw[6], grip = run.steps[i-1].action[6];
+      const label = grip > 0 ? "閉じる" : grip < 0 ? "開く" : "目標を維持";
+      get("action").textContent += `\nグリッパー  ${raw.toFixed(4)} → ${grip}（${label}）`;
+    }
   }
   function stop() {
     clearInterval(timer);

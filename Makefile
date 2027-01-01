@@ -32,6 +32,8 @@ libero-replay:
 	$(SIM)/python src/lab/libero_run.py replay "$(RUN)" < /dev/null
 
 PREDICTION ?= artifacts/smolvla/initial.json
+LOOP ?= artifacts/smolvla/loop-01
+COUNT ?= 1
 MOCK_RUN ?= artifacts/rua/mock-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -41,6 +43,16 @@ smolvla-setup: libero-setup
 
 smolvla-infer:
 	$(SIM)/python src/lab/smolvla.py infer "$(RUN)" --output "$(PREDICTION)"
+
+.PHONY: smolvla-loop smolvla-resume smolvla-review
+smolvla-loop:
+	$(SIM)/python -u src/lab/closed_loop.py "$(LOOP)" --count "$(COUNT)" < /dev/null
+
+smolvla-resume:
+	$(SIM)/python -u src/lab/closed_loop.py "$(LOOP)" --count "$(COUNT)" --resume < /dev/null
+
+smolvla-review:
+	$(SIM)/python src/lab/smolvla_review.py "$(LOOP)"
 
 rua-mock:
 	$(SIM)/python src/lab/rua.py "$(MOCK_RUN)" < /dev/null
