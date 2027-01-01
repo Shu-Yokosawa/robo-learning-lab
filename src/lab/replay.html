@@ -11,6 +11,10 @@
   main { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
   figure { margin: 12px 0 }
   img { width: 100%; border-radius: 8px; background: #24363d }
+  .view { position: relative; line-height: 0 }
+  #target { position: absolute; transform: translate(-50%, -50%); border: 2px dashed #ffe07a;
+            border-radius: 50%; box-sizing: border-box; filter: drop-shadow(0 1px 1px #152832) }
+  #target.measured { border: 2px solid #66ffed }
   section { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums }
   button { background: #80e0c7; border: 0; border-radius: 6px; padding: .6rem; min-width: 6em;
            color: #10191d; cursor: pointer; font: inherit }
@@ -21,11 +25,13 @@
 <h1>黒いボウルを皿に移す課題の動作確認</h1>
 <div id="result"></div>
 <main>
-  <figure><img id="front" alt="正面カメラ"><figcaption>正面カメラ</figcaption></figure>
+  <figure><div class="view"><img id="front" alt="正面カメラ"><span id="target" hidden></span></div>
+    <figcaption id="caption">正面カメラ</figcaption></figure>
   <figure><img id="wrist" alt="手首カメラ"><figcaption>手首カメラ</figcaption></figure>
 </main>
 <section>
   <button id="play">再生</button>
+  <button id="jump" hidden>補正へ</button>
   <input id="slider" type="range" min="0" value="0" aria-label="ステップ">
   <output id="counter"></output>
 </section>
@@ -64,6 +70,20 @@
       get(camera).src = camera + "-" + String(i).padStart(3, "0") + ".png";
     }
     get("counter").textContent = i + " / " + count;
+    const tracked = run.recovery?.tracking?.find(entry => entry.step === i);
+    const marker = get("target");
+    marker.hidden = !tracked?.target;
+    get("caption").textContent = "正面カメラ";
+    if (tracked?.target) {
+      const [x, y, rx, ry] = tracked.target;
+      const percent = value => (value / 256 * 100) + "%";
+      Object.assign(marker.style, {left: percent(x), top: percent(y),
+                                  width: percent(2 * rx), height: percent(2 * ry)});
+      marker.className = tracked.measured ? "measured" : "";
+      const status = tracked.measured ? "再検出" : "前回位置を保持";
+      const label = run.recovery.fixed_center ? "初期位置に固定" : "皿の推定中心";
+      get("caption").textContent += ` ／ ${label} (${x}, ${y}) px・${status}`;
+    }
     const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
     get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
       + "\n手先位置 (m)  [" + pos + "]";
@@ -91,6 +111,10 @@
     play.textContent = "再生";
   }
   slider.oninput = () => { stop(); show(+slider.value); };
+  if (run.recovery?.tracking?.length) {
+    get("jump").hidden = false;
+    get("jump").onclick = () => { stop(); show(run.recovery.tracking[0].step); };
+  }
   play.onclick = () => {
     if (timer) return stop();
     if (+slider.value === count) show(0);

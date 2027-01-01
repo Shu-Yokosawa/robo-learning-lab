@@ -76,7 +76,7 @@ def run(root, resume):
                             after_success=release_check.after_success)
 
 
-def audit_controller(path, record):
+def audit_controller(path, record, *, factory=None):
     """Replay only the RUA decisions, using stored images and any recorded VLM answer."""
     import numpy as np
     from PIL import Image
@@ -87,7 +87,7 @@ def audit_controller(path, record):
             raise ValueError("Missing recorded VLM answer")
         return info["vision"]
 
-    controller = reobserve.Reobserve(classify, front=True)
+    controller = factory(classify) if factory else reobserve.Reobserve(classify, front=True)
     steps = record["steps"]
     n = len(record["predictions"])
     # A stop decision consumes one observation without taking another action.

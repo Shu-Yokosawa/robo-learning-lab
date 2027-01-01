@@ -43,6 +43,9 @@ CHALLENGE ?= artifacts/challenge-01
 REOBSERVE ?= artifacts/reobserve-01
 REOBSERVE_FRONT ?= artifacts/reobserve-front-01
 COOKIE_HOLDOUT ?= artifacts/cookie-holdout-01
+TRACK_PLATE ?= artifacts/track-plate-01
+TRACK_SMOOTH ?= artifacts/track-smooth-01
+TRACK_CONTROL ?= artifacts/track-control-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -125,3 +128,22 @@ cookie-holdout-resume:
 
 cookie-holdout-review:
 	$(SIM)/python -u src/lab/cookie_holdout.py "$(COOKIE_HOLDOUT)" --review
+
+.PHONY: track-plate track-plate-review track-smooth track-smooth-review track-control track-control-review
+track-plate:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_PLATE)" < /dev/null
+
+track-plate-review:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_PLATE)" --review "$(COOKIE_HOLDOUT)"
+
+track-smooth:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_SMOOTH)" --smooth < /dev/null
+
+track-smooth-review:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_SMOOTH)" --review "$(COOKIE_HOLDOUT)"
+
+track-control:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_CONTROL)" --smooth --fixed-center < /dev/null
+
+track-control-review:
+	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_CONTROL)" --review "$(COOKIE_HOLDOUT)"
