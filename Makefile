@@ -38,6 +38,7 @@ MOCK_RUN ?= artifacts/rua/mock-01
 RECOVERY ?= artifacts/rua/recovery-01
 SUITE ?= artifacts/rua/suite-01
 STATES ?= 0 1 2 3 4
+HOLDOUT ?= artifacts/holdout-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -76,3 +77,13 @@ rua-suite:
 
 rua-suite-review:
 	$(SIM)/python src/lab/recovery_suite.py "$(SUITE)" --review "$(LOOP)"
+
+.PHONY: holdout holdout-resume holdout-review
+holdout:
+	$(SIM)/python -u src/lab/holdout.py "$(HOLDOUT)" < /dev/null
+
+holdout-resume:
+	$(SIM)/python -u src/lab/holdout.py "$(HOLDOUT)" --resume < /dev/null
+
+holdout-review:
+	$(SIM)/python -u src/lab/holdout.py "$(HOLDOUT)" --review

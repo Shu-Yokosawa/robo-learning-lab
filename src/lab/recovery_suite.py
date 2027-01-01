@@ -69,8 +69,8 @@ def trial_row(directory, baseline_path, state):
     return row
 
 
-def summarize(rows):
-    if [row["state"] for row in rows] != list(STATES):
+def summarize(rows, states=STATES):
+    if [row["state"] for row in rows] != list(states):
         raise ValueError("Expected exactly one trial per state, in order")
     counts = {key: sum(row[key] for row in rows) for key in (
         "baseline_success", "success", "intervened", "regressed", "recovered", "baseline_steps",
