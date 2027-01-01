@@ -49,6 +49,8 @@ TRACK_CONTROL ?= artifacts/track-control-01
 REGRASP ?= artifacts/regrasp-01
 REGRASP_PLACE ?= artifacts/regrasp-place-01
 REGRASP_HOLDOUT ?= artifacts/regrasp-holdout-01
+WAIT_MODE ?= selective
+WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -176,3 +178,13 @@ regrasp-holdout-resume:
 
 regrasp-holdout-review:
 	$(SIM)/python -u src/lab/regrasp_holdout_review.py "$(REGRASP_HOLDOUT)"
+
+.PHONY: wait-regrasp wait-regrasp-resume wait-regrasp-review
+wait-regrasp:
+	$(SIM)/python -u src/lab/wait_regrasp.py "$(WAIT_REGRASP)" --mode "$(WAIT_MODE)" < /dev/null
+
+wait-regrasp-resume:
+	$(SIM)/python -u src/lab/wait_regrasp.py "$(WAIT_REGRASP)" --mode "$(WAIT_MODE)" --resume < /dev/null
+
+wait-regrasp-review:
+	$(SIM)/python -u src/lab/wait_regrasp_review.py "$(WAIT_REGRASP)" "$(COOKIE_HOLDOUT)" "$(REGRASP_PLACE)" "$(REGRASP_HOLDOUT)" --mode "$(WAIT_MODE)"

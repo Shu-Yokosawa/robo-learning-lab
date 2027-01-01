@@ -44,6 +44,8 @@
   const slider = get("slider"), play = get("play"), count = run.steps.length;
   const regrasp = run.recovery?.kind === "regrasp" ? run.recovery : null;
   const interrupt = regrasp?.misses[0]?.step;
+  const wait = regrasp?.wait;
+  const detected = wait?.first_miss?.step ?? interrupt;
   const placement = regrasp?.placement;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (run.mode === "rua_mock") {
@@ -57,7 +59,7 @@
       + (placement?.decisions.length || 0) + Number(!!placement?.initial_decision);
     get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${decisions} 判断`;
     if (regrasp) {
-      get("result").textContent += regrasp.retry_step == null ? "　再把持なし" : "　再把持 1 回";
+      get("result").textContent += regrasp.retry_step == null ? "　RUA 再試行なし" : "　RUA 再試行 1 回";
     } else if (run.recovery.retry_step != null) {
       const camera = run.recovery.camera === "front" ? "正面" : "手首";
       get("result").textContent += `　再観測 ${run.recovery.observations.length} 回 ／ ${camera}で再試行`;
@@ -98,7 +100,16 @@
     const retreat = interrupt != null && i > interrupt && i <= interrupt + regrasp.decisions.length;
     const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0);
     if (regrasp) {
-      if (i === interrupt) get("action").textContent += "\n空振りを検出 ／ SmolVLA を中断";
+      if (wait?.first_miss && i >= detected && (!wait.result || i < wait.result.step)) {
+        get("action").textContent += `\n空振り後も SmolVLA を継続 ／ 観察 ${i - detected} / ${wait.limit}`;
+      }
+      if (i === wait?.result?.step) {
+        const reasons = {self_grasp: "自力での把持を推定", second_miss: "再度の空振り", misaligned: "横ずれが大きいため即時介入",
+          off_target: "再接近時に縁が小さいため介入", stalled: "再把持が進まず",
+          uncertain: "把持の可能性があり介入を見送り"};
+        get("action").textContent += "\n" + reasons[wait.result.outcome];
+      }
+      if (i === interrupt) get("action").textContent += "\nSmolVLA を中断";
       if (retreat) get("action").textContent += `\nRUA  退避 ${i - interrupt} ／ 指を開く`;
       if (i === regrasp.retry_step) get("action").textContent += "\n次の操作から再推論";
       if (regrasp.retry_step != null && i > regrasp.retry_step) {
@@ -134,10 +145,10 @@
     play.textContent = "再生";
   }
   slider.oninput = () => { stop(); show(+slider.value); };
-  if (interrupt != null) {
+  if (detected != null) {
     get("jump").hidden = false;
     get("jump").textContent = "空振りへ";
-    get("jump").onclick = () => { stop(); show(interrupt); };
+    get("jump").onclick = () => { stop(); show(detected); };
   } else if (run.recovery?.tracking?.length) {
     get("jump").hidden = false;
     get("jump").onclick = () => { stop(); show(run.recovery.tracking[0].step); };

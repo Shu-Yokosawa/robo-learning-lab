@@ -27,7 +27,7 @@ def observations(directory, record, count):
         yield view
 
 
-def audit(directory, record):
+def audit(directory, record, *, controller=regrasp.RegraspAndPlace):
     """Match every action to one decision or one VLA output, including after reset."""
     info = record["recovery"]
     resets = []
@@ -36,7 +36,7 @@ def audit(directory, record):
         resets.append(index)
 
     if "placement" in info:
-        agent = regrasp.RegraspAndPlace(reset, lambda _: info["placement"]["vision"])
+        agent = controller(reset, lambda _: info["placement"]["vision"])
     else:
         agent = regrasp.Regrasp(reset)
     steps, predictions = record["steps"], record["predictions"]
