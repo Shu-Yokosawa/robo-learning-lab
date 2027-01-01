@@ -48,6 +48,7 @@ TRACK_SMOOTH ?= artifacts/track-smooth-01
 TRACK_CONTROL ?= artifacts/track-control-01
 REGRASP ?= artifacts/regrasp-01
 REGRASP_PLACE ?= artifacts/regrasp-place-01
+REGRASP_HOLDOUT ?= artifacts/regrasp-holdout-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -165,3 +166,13 @@ rua-regrasp-place-review:
 
 rua-regrasp-screen:
 	$(SIM)/python -u src/lab/regrasp_review.py "$(REGRASP)-screen" "$(COOKIE_HOLDOUT)" --screen
+
+.PHONY: regrasp-holdout regrasp-holdout-resume regrasp-holdout-review
+regrasp-holdout:
+	$(SIM)/python -u src/lab/regrasp_holdout.py "$(REGRASP_HOLDOUT)" < /dev/null
+
+regrasp-holdout-resume:
+	$(SIM)/python -u src/lab/regrasp_holdout.py "$(REGRASP_HOLDOUT)" --resume < /dev/null
+
+regrasp-holdout-review:
+	$(SIM)/python -u src/lab/regrasp_holdout_review.py "$(REGRASP_HOLDOUT)"

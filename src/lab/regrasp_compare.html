@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>クッキー箱の配置別比較 | LIBERO-Spatial 03</title>
+<style>
+  body { max-width: 800px; margin: 4vh auto; padding: 0 16px; background: #10191d;
+         color: #f0f5f6; font: 16px/1.6 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+  h1 { font-size: 1.4rem; margin: 0 0 1rem }
+  header, p { color: #a4bdc5; font-size: .9rem }
+  main { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  figure { margin: 12px 0 }
+  a { color: #80e0c7 }
+  img { width: 100%; border-radius: 8px; background: #24363d }
+  section { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  button, select { border: 0; border-radius: 6px; padding: .45rem; cursor: pointer; font: inherit }
+  button { background: #80e0c7; color: #10191d }
+  input { flex: 1; min-width: 120px; accent-color: #80e0c7 }
+</style>
+<header>LIBERO-SPATIAL / 03　配置 11〜20</header>
+<h1>クッキー箱から皿への移動</h1>
+<section>
+  <select id="state" aria-label="配置"></select>
+  <select id="camera" aria-label="カメラ"><option value="front">正面</option><option value="wrist">手首</option></select>
+  <button id="jump">初回の空振りへ</button>
+</section>
+<main>
+  <figure><a id="baseLink">SmolVLA 単体 ↗</a><img id="base" alt="単体の観測"><figcaption id="left"></figcaption></figure>
+  <figure><a id="ruaLink">RUA 併用 ↗</a><img id="rua" alt="併用の観測"><figcaption id="right"></figcaption></figure>
+</main>
+<section>
+  <button id="play">再生</button>
+  <input id="slider" type="range" min="0" value="0" aria-label="ステップ">
+  <output id="counter"></output>
+</section>
+<p id="events"></p>
+<p>同じ操作数で比較します。先に終了した側は最終画像を保持します。各方式のリンクから操作の詳細を確認できます。</p>
+<script>
+  const rows = __ROWS__, get = id => document.getElementById(id);
+  const slider = get("slider"), play = get("play"), state = get("state"), jump = get("jump");
+  let row, timer;
+  for (const r of rows) {
+    const label = r.regressed ? "悪化" : r.recovered ? "復旧" : r.intervened ? "介入あり" : "介入なし";
+    state.add(new Option("配置 " + r.state + "　" + label, r.state));
+  }
+  function show(i) {
+    slider.value = i;
+    get("counter").textContent = i + " / " + slider.max;
+    function render(id, caption, mode, end, success) {
+      const path = mode + "/state-" + row.state + "/";
+      get(id + "Link").href = path + "replay.html";
+      get(id).src = path + get("camera").value + "-" + String(Math.min(i, end)).padStart(3, "0") + ".png";
+      get(caption).textContent = (success ? "成功" : "失敗") + " ／ " + end + " 操作" + (i >= end ? "（終了）" : "");
+    }
+    render("base", "left", "smolvla", row.baseline_steps, row.baseline_success);
+    render("rua", "right", "smolvla_rua", row.steps, row.success);
+  }
+  function stop() { clearInterval(timer); play.textContent = "再生"; timer = null; }
+  state.onchange = () => {
+    stop();
+    row = rows.find(r => r.state === +state.value);
+    slider.max = Math.max(row.steps, row.baseline_steps);
+    jump.hidden = !row.intervened;
+    const events = [[row.interrupt_step, "空振りを検出"], [row.baseline_reclose_step, "単体が指を閉じ直す"],
+                    [row.retry_step, "併用が再推論を開始"], [row.retry_lift_step, "再把持で持ち上げ"],
+                    [row.reason === "retry_limit" ? row.steps : null, "再度の空振りで停止"]];
+    get("events").textContent = row.intervened ? events.filter(e => e[0] != null).sort((a,b) => a[0]-b[0])
+      .map(([step, label]) => step + "　" + label).join(" ／ ") : "介入なし。終了まで両方式の操作と観測が一致しました。";
+    show(row.interrupt_step ?? 0);
+  };
+  get("camera").onchange = () => show(+slider.value);
+  slider.oninput = () => { stop(); show(+slider.value); };
+  jump.onclick = () => { stop(); show(row.interrupt_step); };
+  play.onclick = () => {
+    if (timer) return stop();
+    if (+slider.value >= +slider.max) show(0);
+    timer = setInterval(() => { show(+slider.value + 1); if (+slider.value >= +slider.max) stop(); }, 100);
+  };
+  state.value = (rows.find(r => r.regressed || r.recovered) || rows[0]).state;
+  state.onchange();
+</script>
+</html>
