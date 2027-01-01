@@ -42,6 +42,9 @@
   get("task").textContent = "LIBERO-SPATIAL / " + String(run.config.task_id).padStart(2, "0")
     + "　" + (run.task || run.config.task_name);
   const slider = get("slider"), play = get("play"), count = run.steps.length;
+  const regrasp = run.recovery?.kind === "regrasp" ? run.recovery : null;
+  const interrupt = regrasp?.misses[0]?.step;
+  const placement = regrasp?.placement;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (run.mode === "rua_mock") {
     get("result").textContent += `　模擬 RUA ／ 判断 ${run.decisions.length} 回・再判断 ${run.retries} 回`;
@@ -50,9 +53,12 @@
     get("result").textContent += `　SmolVLA ／ ${run.n_action_steps} ステップごとに再推論`;
   }
   if (run.mode === "smolvla_rua") {
-    const decisions = run.recovery.decisions.length + Number(!!run.recovery.initial_decision);
+    const decisions = run.recovery.decisions.length + Number(!!run.recovery.initial_decision)
+      + (placement?.decisions.length || 0) + Number(!!placement?.initial_decision);
     get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${decisions} 判断`;
-    if (run.recovery.retry_step != null) {
+    if (regrasp) {
+      get("result").textContent += regrasp.retry_step == null ? "　再把持なし" : "　再把持 1 回";
+    } else if (run.recovery.retry_step != null) {
       const camera = run.recovery.camera === "front" ? "正面" : "手首";
       get("result").textContent += `　再観測 ${run.recovery.observations.length} 回 ／ ${camera}で再試行`;
     }
@@ -70,7 +76,9 @@
       get(camera).src = camera + "-" + String(i).padStart(3, "0") + ".png";
     }
     get("counter").textContent = i + " / " + count;
-    const tracked = run.recovery?.tracking?.find(entry => entry.step === i);
+    const tracked = placement
+      ? placement.tracking.find(entry => entry.step === i - regrasp.retry_step)
+      : run.recovery?.tracking?.find(entry => entry.step === i);
     const marker = get("target");
     marker.hidden = !tracked?.target;
     get("caption").textContent = "正面カメラ";
@@ -87,8 +95,23 @@
     const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
     get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
       + "\n手先位置 (m)  [" + pos + "]";
-    if (i && (run.mode === "smolvla" || run.mode === "smolvla_rua") && i <= run.predictions.length) {
-      const raw = run.predictions[i-1].raw[6], grip = run.steps[i-1].action[6];
+    const retreat = interrupt != null && i > interrupt && i <= interrupt + regrasp.decisions.length;
+    const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0);
+    if (regrasp) {
+      if (i === interrupt) get("action").textContent += "\n空振りを検出 ／ SmolVLA を中断";
+      if (retreat) get("action").textContent += `\nRUA  退避 ${i - interrupt} ／ 指を開く`;
+      if (i === regrasp.retry_step) get("action").textContent += "\n次の操作から再推論";
+      if (regrasp.retry_step != null && i > regrasp.retry_step) {
+        if (prediction < run.predictions.length) {
+          get("action").textContent += "\nSmolVLA  再試行";
+        } else if (placement) {
+          const j = prediction - run.predictions.length;
+          get("action").textContent += `\nRUA  配置補正 ${j+1} ／ ${placement.decisions[j].tool}`;
+        }
+      }
+    }
+    if (i && !retreat && (run.mode === "smolvla" || run.mode === "smolvla_rua") && prediction < run.predictions.length) {
+      const raw = run.predictions[prediction].raw[6], grip = run.steps[i-1].action[6];
       const label = grip > 0 ? "閉じる" : grip < 0 ? "開く" : "目標を維持";
       get("action").textContent += `\nグリッパー  ${raw.toFixed(4)} → ${grip}（${label}）`;
     }
@@ -99,7 +122,7 @@
         if (i === run.recovery.retry_step) get("action").textContent += " ／ RUA 再試行";
       }
     }
-    if (run.mode === "smolvla_rua" && i > run.predictions.length) {
+    if (run.mode === "smolvla_rua" && !regrasp && i > run.predictions.length) {
       const j = i - run.predictions.length - 1;
       const offset = run.recovery.offsets_px[j].map(v => v.toFixed(1)).join(", ");
       get("action").textContent += `\nRUA  ${run.recovery.decisions[j].tool}　操作前のずれ (px)  [${offset}]`;
@@ -111,7 +134,11 @@
     play.textContent = "再生";
   }
   slider.oninput = () => { stop(); show(+slider.value); };
-  if (run.recovery?.tracking?.length) {
+  if (interrupt != null) {
+    get("jump").hidden = false;
+    get("jump").textContent = "空振りへ";
+    get("jump").onclick = () => { stop(); show(interrupt); };
+  } else if (run.recovery?.tracking?.length) {
     get("jump").hidden = false;
     get("jump").onclick = () => { stop(); show(run.recovery.tracking[0].step); };
   }

@@ -46,6 +46,8 @@ COOKIE_HOLDOUT ?= artifacts/cookie-holdout-01
 TRACK_PLATE ?= artifacts/track-plate-01
 TRACK_SMOOTH ?= artifacts/track-smooth-01
 TRACK_CONTROL ?= artifacts/track-control-01
+REGRASP ?= artifacts/regrasp-01
+REGRASP_PLACE ?= artifacts/regrasp-place-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -147,3 +149,19 @@ track-control:
 
 track-control-review:
 	$(SIM)/python -u src/lab/track_plate.py "$(TRACK_CONTROL)" --review "$(COOKIE_HOLDOUT)"
+
+.PHONY: rua-regrasp rua-regrasp-review rua-regrasp-place rua-regrasp-place-review rua-regrasp-screen
+rua-regrasp:
+	$(SIM)/python -u src/lab/regrasp.py "$(REGRASP)" < /dev/null
+
+rua-regrasp-review:
+	$(SIM)/python -u src/lab/regrasp_review.py "$(REGRASP)" "$(COOKIE_HOLDOUT)"
+
+rua-regrasp-place:
+	$(SIM)/python -u src/lab/regrasp.py "$(REGRASP_PLACE)" --place < /dev/null
+
+rua-regrasp-place-review:
+	$(SIM)/python -u src/lab/regrasp_review.py "$(REGRASP_PLACE)" "$(COOKIE_HOLDOUT)"
+
+rua-regrasp-screen:
+	$(SIM)/python -u src/lab/regrasp_review.py "$(REGRASP)-screen" "$(COOKIE_HOLDOUT)" --screen
