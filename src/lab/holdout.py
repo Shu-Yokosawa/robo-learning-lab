@@ -57,8 +57,6 @@ def pending(root, meta):
 
 
 def run(root, resume):
-    import torch
-
     meta = protocol()
     if resume:
         if json.loads((root / "protocol.json").read_text()) != meta:
@@ -70,6 +68,12 @@ def run(root, resume):
     if not todo:
         print("All 20 trials completed")
         return
+    run_trials(meta, todo)
+
+
+def run_trials(meta, todo):
+    import torch
+
     print("Gripper probe", closed_loop.probe(meta["config"]))
     vision = rua_vision.Overlap()
     policy = smolvla.load_policy(meta["config"]["seed"])
@@ -87,6 +91,11 @@ def run(root, resume):
 def evaluate_pair(root, meta, state):
     trial = trial_meta(meta, state)
     base_dir, hybrid_dir = (root / mode / f"state-{state}" for mode in MODES)
+    return evaluate_paths(trial, base_dir, hybrid_dir)
+
+
+def evaluate_paths(trial, base_dir, hybrid_dir):
+    state = trial["config"]["initial_state_id"]
     base = read_trial(base_dir, trial, MODES[0])
     hybrid = read_trial(hybrid_dir, trial, MODES[1])
     row = recovery_suite.trial_row(hybrid_dir, base_dir, state)

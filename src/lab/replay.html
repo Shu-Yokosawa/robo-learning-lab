@@ -17,7 +17,7 @@
   input { flex: 1; min-width: 0; accent-color: #80e0c7 }
   pre { white-space: pre-wrap; color: #c5dbe3 }
 </style>
-<header>LIBERO-SPATIAL / 00</header>
+<header id="task">LIBERO-SPATIAL</header>
 <h1>黒いボウルを皿に移す課題の動作確認</h1>
 <div id="result"></div>
 <main>
@@ -33,6 +33,8 @@
 <script>
   const run = __RECORD__;
   const get = id => document.getElementById(id);
+  get("task").textContent = "LIBERO-SPATIAL / " + String(run.config.task_id).padStart(2, "0")
+    + "　" + (run.task || run.config.task_name);
   const slider = get("slider"), play = get("play"), count = run.steps.length;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (run.mode === "rua_mock") {
@@ -43,6 +45,10 @@
   }
   if (run.mode === "smolvla_rua") {
     get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${run.recovery.decisions.length} 判断`;
+  }
+  if (run.mode === "replay" || run.mode === "replay_rua") {
+    get("result").textContent += `　外乱 ${run.fault} ／ 固定操作 ${run.replay_steps} ステップ`
+      + (run.recovery ? ` ／ RUA ${run.recovery.decisions.length} 判断` : " ／ RUA 無効");
   }
   slider.max = count;
   play.disabled = !count;

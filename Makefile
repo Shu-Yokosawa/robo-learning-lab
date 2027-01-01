@@ -39,6 +39,7 @@ RECOVERY ?= artifacts/rua/recovery-01
 SUITE ?= artifacts/rua/suite-01
 STATES ?= 0 1 2 3 4
 HOLDOUT ?= artifacts/holdout-01
+CHALLENGE ?= artifacts/challenge-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
 smolvla-setup: libero-setup
@@ -87,3 +88,16 @@ holdout-resume:
 
 holdout-review:
 	$(SIM)/python -u src/lab/holdout.py "$(HOLDOUT)" --review
+
+.PHONY: challenge challenge-resume challenge-review challenge-faults
+challenge:
+	$(SIM)/python -u src/lab/challenge.py "$(CHALLENGE)" < /dev/null
+
+challenge-resume:
+	$(SIM)/python -u src/lab/challenge.py "$(CHALLENGE)" --resume < /dev/null
+
+challenge-review:
+	$(SIM)/python -u src/lab/challenge.py "$(CHALLENGE)" --review
+
+challenge-faults:
+	$(SIM)/python -u src/lab/fault_replay.py "$(CHALLENGE)" < /dev/null

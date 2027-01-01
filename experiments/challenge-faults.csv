@@ -1,0 +1,4 @@
+fault,baseline_success,success,baseline_reason,reason,baseline_steps,replay_steps,rua_steps,tools,vision,baseline_seconds,seconds,cloud_cost_jpy,baseline_stage,baseline_close_step,baseline_lift_step,baseline_near_step,baseline_loss_step,baseline_max_lift_m,baseline_final_xy_m,hybrid_stage,hybrid_close_step,hybrid_lift_step,hybrid_near_step,hybrid_loss_step,hybrid_max_lift_m,hybrid_final_xy_m
+blocked_grip,False,False,replay_end,replay_end,143,143,0,,,56.5898,57.303,0,no_lift,131,,,,0.00069,0.33963,no_lift,131,,,,0.00069,0.33963
+early_open,False,False,replay_end,agent_finished,143,86,0,finish,,56.6472,36.3453,0,possible_drop,51,65,,84,0.15475,0.19813,possible_drop,51,65,,84,0.15475,0.21399
+x_bias,False,False,replay_end,agent_finished,143,136,0,finish,,53.7628,51.4531,0,placement,51,65,118,,0.15633,0.04004,placement,51,65,118,,0.15633,0.04003
