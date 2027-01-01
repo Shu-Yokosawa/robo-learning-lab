@@ -84,6 +84,35 @@ make libero-replay
 
 `runtime.json` の `setup_seconds` はコード取得から環境準備まで、`run_seconds` はシミュレータの起動から記録保存までの秒数。`peak_rss_mib` は Python 実行プロセスの最大常駐メモリ。GPU 名と搭載メモリは取得できる場合のみ記録する。今回の描画は CPU を使う。消費ユニットなど計測できない値は `null` とし、0 とは区別する。手元の試行は `source=local` で区別する。
 
+## SmolVLA のオフライン推論（#6）
+
+Linux のローカル CPU 上で、[学習済み SmolVLA](https://huggingface.co/lerobot/smolvla_libero) に保存済みの観測を 1 件渡す。初回セットアップ時にモデルの重み約 907 MB、正規化統計とトークナイザーを取得する。版は [取得元の指定](src/lab/smolvla.py) で固定し、[ハッシュ一覧](requirements/smolvla.sha256) で照合する。モデルは Git 管理外の `.local/smolvla/` に置く。
+
+```sh
+make smolvla-setup
+make libero-run RUN=artifacts/libero/input-01
+make smolvla-infer RUN=artifacts/libero/input-01 PREDICTION=artifacts/smolvla/prediction-01.json
+```
+
+推論には正面と手首の RGB 画像（各 3×256×256）、手先位置 3 値・軸角 3 値・グリッパー関節位置 2 値、英語のタスク指示を使う。初期フレーム以外は `.venv-libero/bin/python src/lab/smolvla.py infer artifacts/libero/input-01 --frame 1 --output artifacts/smolvla/frame-01.json` のように選ぶ。手先位置しかない旧記録や、#5 の固定版ノートブックで取得した記録は再生専用とし、新しい記録を作る。
+
+推論中の Hub 接続は無効。配布元の前処理・後処理の結果を、統計値で計算した状態の正規化と行動の逆変換に照合する。`inference_seconds` はモデル読み込み後の行動選択と後処理にかかった秒数。7 次元の行動はそのまま保存し、環境へ送信しない。`in_action_bounds=false` の場合は `out_of_bounds_indices`（0 始まり）を確認する。初期状態 0、seed 42 の検証でグリッパー出力が約 −1.015 となった。閉ループ評価の前にグリッパー指令の変換方法を検証する。
+
+## RUA の操作と停止条件（#7）
+
+`make libero-setup` の後、`make rua-mock MOCK_RUN=artifacts/rua/trial-01` で、模擬エージェントから実際の LIBERO シミュレータを操作する。モデル API は使用しない。エージェントにはタスク指示、正面と手首の画像、8 次元のロボット状態だけを渡す。物体の正解座標や環境の成功判定は渡さない。
+
+| 指示例 | 処理 |
+| --- | --- |
+| `{"tool":"move","delta":[0,0.3,0,0,0,0]}` | グリッパー指令を維持し、正規化された相対移動・回転を 1 ステップ適用する |
+| `{"tool":"gripper","command":"close"}` | `open` または `close` を 1 ステップ適用する |
+| `{"tool":"retry"}` | 動作を送らず、直近の観測から再判断する。1 試行で 1 回まで |
+| `{"tool":"finish"}` | 操作を終了する。課題の成功は環境が判定する |
+
+上限は判断 10 回、環境への操作 8 回、リセット開始から 120 秒。不明なツール、余分な引数、型や範囲の違反、期限超過で停止する。モデル応答の前後で時間を確認し、遅れた指示は適用しない。呼び出し中の処理を強制中断する機能はない。
+
+模擬試行の `mock.json` に判断履歴・再判断回数・実際の行動を保存し、`replay.html` で映像を確認できる。模擬試行とオフライン予測は成功率の集計対象外。出力先は再実行時に変更する。
+
 ## 最初の問い
 
 **皿と小鉢の間の黒いボウルを皿に移せるか。つかみ損ねたとき、画像を見てやり直す判断で成功は増えるか。**
@@ -108,7 +137,7 @@ make libero-replay
 
 初月の目標は段階 1〜3。手元は Ubuntu 24.04、Intel N150、メモリ約 15 GiB、空き約 134 GiB。ローカルでは CPU 描画を試し、重い場合は記録の再生とテストを担当する。Colab で描画できない場合は保存済み観測の推論までとし、閉ループの成功率には含めない。
 
-RUA は [uni-robot-agent](https://github.com/Open-RUA/uni-robot-agent) の Direct / Hybrid と記録形式を参考にする。RoboUse 経由で扱える LIBERO タスクは一部なので、課題や観測条件が一致しなければ同じ LeRobot 環境に薄い操作 API を用意する。RoboDojo へは記録・検証の仕組みを移し、カメラや行動空間、重みの互換性は別途確認する。
+RUA は [uni-robot-agent の RoboUse 連携](https://github.com/Open-RUA/uni-robot-agent/blob/main/scripts/robouse/README.md) も候補。LIBERO 用に独立した実行環境を用意する構成のため、最初の比較では同じ初期状態、観測、時間制限を使えるよう LeRobot 上に操作 API を実装した。RoboDojo へは記録・検証の仕組みを移し、カメラや行動空間、重みの互換性は別途確認する。
 
 ## 月 3,000 円を守る運用
 

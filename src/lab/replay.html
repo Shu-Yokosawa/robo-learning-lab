@@ -35,6 +35,9 @@
   const get = id => document.getElementById(id);
   const slider = get("slider"), play = get("play"), count = run.steps.length;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
+  if (run.mode === "rua_mock") {
+    get("result").textContent += `　模擬 RUA ／ 判断 ${run.decisions.length} 回・再判断 ${run.retries} 回`;
+  }
   slider.max = count;
   play.disabled = !count;
   let timer;

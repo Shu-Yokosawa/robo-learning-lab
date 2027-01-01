@@ -30,3 +30,17 @@ libero-run:
 
 libero-replay:
 	$(SIM)/python src/lab/libero_run.py replay "$(RUN)" < /dev/null
+
+PREDICTION ?= artifacts/smolvla/initial.json
+MOCK_RUN ?= artifacts/rua/mock-01
+
+.PHONY: smolvla-setup smolvla-infer rua-mock
+smolvla-setup: libero-setup
+	UV_CACHE_DIR=.local/uv-cache $(SIM)/uv pip install --python $(SIM)/python -r requirements/smolvla.txt
+	$(SIM)/python src/lab/smolvla.py setup
+
+smolvla-infer:
+	$(SIM)/python src/lab/smolvla.py infer "$(RUN)" --output "$(PREDICTION)"
+
+rua-mock:
+	$(SIM)/python src/lab/rua.py "$(MOCK_RUN)" < /dev/null

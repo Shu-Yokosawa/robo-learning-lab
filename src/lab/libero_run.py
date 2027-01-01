@@ -20,6 +20,10 @@ CONFIG = ROOT / "experiments/libero_spatial_00.toml"
 ACTION = [0.0, 0.3, 0.0, 0.0, 0.0, 0.0, -1.0]
 
 
+class StopEpisode(Exception):
+    """A controller stopped without issuing a simulator action."""
+
+
 def validate_task(config, task_name, state_count):
     if config["task_name"] != task_name:
         raise ValueError(f"Unexpected task: {task_name}")
@@ -88,10 +92,20 @@ def episode(env, config, actions, capture, clock=time.monotonic, convert=list):
         if clock() - start >= seconds:
             reason = "timeout"
             break
-        if index >= len(actions) or not valid_action(actions[index]):
+        if callable(actions):
+            try:
+                action = actions(obs, deadline=start + seconds)
+            except StopEpisode as stop:
+                reason = str(stop)
+                break
+            if clock() - start >= seconds:
+                reason = "timeout"
+                break
+        else:
+            action = actions[index] if index < len(actions) else None
+        if not valid_action(action):
             reason = "invalid_action"
             break
-        action = actions[index]
         obs, reward, terminated, truncated, info = env.step(convert(action))
         success = bool(info["is_success"])
         steps.append({"action": action, "reward": float(reward), "success": success})
@@ -110,12 +124,16 @@ def episode(env, config, actions, capture, clock=time.monotonic, convert=list):
 
 
 def frame(directory, index, obs, replay):
+    from lerobot.sim.integrations.libero import canonical_observation
     from PIL import Image
 
-    data = {"eef_position": obs["robot_state"]["eef"]["pos"].tolist()}
+    canonical = canonical_observation(obs)
+    data = {
+        "eef_position": obs["robot_state"]["eef"]["pos"].tolist(),
+        "state": canonical["observation.state"].tolist(),
+    }
     for name, key in (("front", "image"), ("wrist", "image2")):
-        # LeRobot's LIBERO cameras both require a 180-degree rotation.
-        rgb = obs["pixels"][key][::-1, ::-1]
+        rgb = canonical[f"observation.images.{key}"]
         path = directory / f"{name}-{index:03d}.png"
         data[name] = hashlib.sha256(rgb.tobytes()).hexdigest()
         if replay:
@@ -127,6 +145,18 @@ def frame(directory, index, obs, replay):
     return data
 
 
+def check_replay(result, previous):
+    for key in ("reason", "success", "steps"):
+        if result[key] != previous[key]:
+            raise ValueError(f"Replay mismatch: {key}")
+    for actual, saved in zip(result["frames"], previous["frames"], strict=True):
+        # Initial recordings predate the eight-dimensional policy state.
+        if "state" not in saved:
+            actual = {k: v for k, v in actual.items() if k != "state"}
+        if actual != saved:
+            raise ValueError("Replay mismatch: frames")
+
+
 def metadata():
     pins = dict(line.split("==") for line in
                 (ROOT / "requirements/libero.txt").read_text().splitlines())
@@ -136,6 +166,15 @@ def metadata():
             raise ValueError(f"{name} version mismatch. Run make libero-setup")
     return {"versions": versions, "asset_revision": libero_assets.REVISION,
             "config": tomllib.loads(CONFIG.read_text())}
+
+
+def write_record(path, data):
+    record = json.dumps(data, allow_nan=False, indent=2)
+    path.write_text(record + "\n")
+    template = Path(__file__).with_name("replay.html").read_text()
+    path.with_name("replay.html").write_text(
+        template.replace("__RECORD__", record.replace("<", r"\u003c"))
+    )
 
 
 def execute(directory, replay):
@@ -160,23 +199,18 @@ def execute(directory, replay):
             convert=lambda action: np.asarray(action, dtype=np.float32),
         )
     if replay:
-        for key in ("reason", "success", "steps", "frames"):
-            if result[key] != previous[key]:
-                raise ValueError(f"Replay mismatch: {key}")
+        check_replay(result, previous)
         print(f"Replay matched {len(result['frames'])} frames per camera")
     else:
-        record = json.dumps({**meta, **result}, allow_nan=False, indent=2)
-        path.write_text(record + "\n")
-        template = Path(__file__).with_name("replay.html").read_text()
-        (directory / "replay.html").write_text(
-            template.replace("__RECORD__", record.replace("<", r"\u003c"))
-        )
+        write_record(path, {**meta, "task": env.task_description, **result})
     print(path, result["reason"], len(result["steps"]), "steps")
     if result["reason"] in ("timeout", "invalid_action"):
         raise SystemExit(1)
 
 
 def summary(records):
+    if any(row.get("mode") in {"rua_mock", "offline"} for row in records):
+        raise ValueError("Mock and offline predictions are not evaluation episodes")
     return {"episodes": len(records), "successes": sum(row["success"] for row in records),
             "steps": sum(len(row["steps"]) for row in records),
             "reasons": dict(Counter(row["reason"] for row in records))}
