@@ -63,7 +63,7 @@ def observation(obs, task):
     return batch
 
 
-def rollout(directory, meta, policy, rng, *, intervention=None):
+def rollout(directory, meta, policy, rng, *, intervention=None, after_success=None):
     import numpy as np
     import torch
 
@@ -111,7 +111,9 @@ def rollout(directory, meta, policy, rng, *, intervention=None):
                   "predictions": predictions[:len(result["steps"])], **result}
         if intervention is not None:
             record.update(mode="smolvla_rua", recovery=intervention.report())
-    lab.write_record(directory / "result.json", record)
+        lab.write_record(directory / "result.json", record)
+        if result["success"] and after_success is not None:
+            after_success(env, directory, result["frames"][-1])
     print(directory, result["reason"], len(result["steps"]), result["elapsed_seconds"], "s")
     if result["reason"] in ("timeout", "invalid_action"):
         raise SystemExit(1)

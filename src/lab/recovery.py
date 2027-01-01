@@ -1,4 +1,4 @@
-"""One local SmolVLA + RUA correction on LIBERO-Spatial 00, initial state 2."""
+"""Local SmolVLA + RUA correction on LIBERO-Spatial 00."""
 
 import argparse
 import json
@@ -101,9 +101,12 @@ class Handoff:
 
 def compare(record, baseline):
     """Only evaluation sees the original trial. Check every pre-intervention frame."""
-    if (baseline["mode"] != "smolvla" or baseline["success"]
-            or baseline["reason"] != "step_limit" or record["mode"] != "smolvla_rua"):
-        raise ValueError("Expected a failed baseline and a hybrid trial")
+    if (baseline["mode"] != "smolvla" or baseline["reason"] not in ("step_limit", "success")
+            or record["mode"] != "smolvla_rua"):
+        raise ValueError("Expected a completed SmolVLA baseline and a hybrid trial")
+    for trial in (baseline, record):
+        if (trial["reason"] == "success") != trial["success"]:
+            raise ValueError("Inconsistent success and stop reason")
     for key in ("config", "task", "sources", "versions", "asset_revision", "n_action_steps"):
         if record[key] != baseline[key]:
             raise ValueError(f"Different trial settings: {key}")
@@ -115,28 +118,46 @@ def compare(record, baseline):
     if (record["steps"][:n] != baseline["steps"][:n]
             or record["frames"][:n + 1] != baseline["frames"][:n + 1]):
         raise ValueError("Trajectory diverged before RUA")
+    # A finish request can end a trial before the first RUA movement.
+    decisions = record["recovery"]["decisions"]
+    if not decisions and (actions or len(baseline["steps"]) != n
+                          or record["reason"] != baseline["reason"]):
+        raise ValueError("Trial changed without an intervention")
     return {"baseline_steps": len(baseline["steps"]), "vla_steps": n, "rua_steps": actions,
-            "recovered": bool(actions and record["success"]),
+            "baseline_success": baseline["success"], "success": record["success"],
+            "intervened": bool(decisions),
+            "regressed": baseline["success"] and not record["success"],
+            "recovered": not baseline["success"] and actions > 0 and record["success"],
             "baseline_seconds": baseline["elapsed_seconds"], "seconds": record["elapsed_seconds"],
             "cloud_cost_jpy": record["cloud_cost_jpy"], "reason": record["reason"],
             **record["recovery"]}
 
 
-def run(directory, baseline_path):
+def run_trials(destinations, *, after_success=None):
     import torch
 
-    if directory.exists():
-        raise FileExistsError(directory)
+    for directory in destinations.values():
+        if directory.exists():
+            raise FileExistsError(directory)
     meta = lab.metadata()
-    meta["config"].update(initial_state_id=2, max_steps=280, timeout_seconds=900)
-    baseline = json.loads((baseline_path / "result.json").read_text())
-    if baseline["config"] != meta["config"]:
-        raise ValueError("Expected the state 2 recording from #6")
+    meta["config"].update(max_steps=280, timeout_seconds=900)
     closed_loop.probe(meta["config"])
-    agent = Correction(rua_vision.Overlap())
+    vision = rua_vision.Overlap()
     policy = smolvla.load_policy(meta["config"]["seed"])
-    directory.parent.mkdir(exist_ok=True, parents=True)
-    closed_loop.rollout(directory, meta, policy, torch.get_rng_state(), intervention=Handoff(agent))
+    rng = torch.get_rng_state()
+    for state, directory in destinations.items():
+        config = dict(meta["config"], initial_state_id=state)
+        directory.parent.mkdir(exist_ok=True, parents=True)
+        closed_loop.rollout(directory, dict(meta, config=config), policy, rng,
+                            intervention=Handoff(Correction(vision)), after_success=after_success)
+
+
+def run(directory, baseline_path):
+    baseline = json.loads((baseline_path / "result.json").read_text())
+    config = dict(lab.metadata()["config"], initial_state_id=2, max_steps=280, timeout_seconds=900)
+    if baseline["config"] != config:
+        raise ValueError("Expected the state 2 recording from #6")
+    run_trials({2: directory})
     record = json.loads((directory / "result.json").read_text())
     report = compare(record, baseline)
     report.update(smolvla_review.video(directory, record))
