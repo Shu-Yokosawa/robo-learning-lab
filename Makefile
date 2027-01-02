@@ -53,6 +53,7 @@ WAIT_MODE ?= selective
 WAIT_HOLDOUT ?= artifacts/wait-holdout-01
 GRASP_FAULTS ?= artifacts/grasp-faults-01
 GRASP_HEIGHT ?= artifacts/grasp-height-01
+DROP_RECOVERY ?= artifacts/drop-recovery-01
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -221,3 +222,11 @@ grasp-height-resume:
 
 grasp-height-review:
 	$(SIM)/python -u src/lab/grasp_faults_review.py "$(GRASP_HEIGHT)" "$(WAIT_HOLDOUT)" --height
+
+.PHONY: drop-recovery drop-recovery-review
+drop-recovery:
+	HF_HUB_OFFLINE=1 $(SIM)/python -u src/lab/drop_recovery.py "$(DROP_RECOVERY)" < /dev/null
+
+drop-recovery-review:
+	$(SIM)/python -u src/lab/drop_review.py "$(DROP_RECOVERY)" "$(GRASP_FAULTS)" "$(WAIT_HOLDOUT)" \
+		--controls "$(COOKIE_HOLDOUT)" "$(REGRASP_HOLDOUT)" "$(GRASP_HEIGHT)"

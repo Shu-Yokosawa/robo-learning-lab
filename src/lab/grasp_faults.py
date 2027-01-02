@@ -66,14 +66,16 @@ def trials(root, meta):
             yield root / fault / policy, dict(meta, fault=fault, window=window, policy=policy)
 
 
-def rollout(path, trial, policy, rng, vision):
+def rollout(path, trial, policy, rng, vision, *, agent_factory=None):
     import numpy as np
     import torch
 
     model, pre, post, _ = policy
     config = trial["config"]
     agent = None
-    if trial["policy"] == "immediate":
+    if agent_factory is not None:
+        agent = agent_factory(model.reset, vision)
+    elif trial["policy"] == "immediate":
         agent = regrasp.RegraspAndPlace(model.reset, vision)
     elif trial["policy"] == "selective":
         agent = wait_regrasp.WaitAndPlace(model.reset, vision, mode="selective")
@@ -84,6 +86,8 @@ def rollout(path, trial, policy, rng, vision):
         request = None
         if agent is not None:
             view = rua.public_observation(obs, env.task_description)
+            if agent_factory is not None:
+                view["last_grip_request"] = requests[-1][-1] if requests else None
             request = agent(view, deadline=deadline)
         if request is None:
             start = time.monotonic()

@@ -52,6 +52,8 @@ def audit(directory, record, *, controller=regrasp.RegraspAndPlace):
         raise ValueError("Invalid trial length or termination")
     j = 0
     for index, view in enumerate(observations(directory, record, len(steps) + int(stopped))):
+        if "drop" in info:
+            view["last_grip_request"] = steps[index - 1]["requested"][-1] if index else None
         try:
             action = agent(view, deadline=float("inf"))
         except lab.StopEpisode as stop:

@@ -51,7 +51,7 @@
     open: "把持中の一時開放", height: "補足・高さ方向のずれ"}[run.fault] : null;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (fault) {
-    const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機"}[run.policy];
+    const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機", drop: "落下復旧"}[run.policy];
     get("result").textContent += `　${method} ／ ${fault}（${run.window[0]}〜${run.window[1]} 操作目）`;
   }
   if (run.mode === "rua_mock") {
@@ -110,6 +110,16 @@
     const retreat = interrupt != null && i > interrupt && i <= interrupt + regrasp.decisions.length;
     const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0);
     if (regrasp) {
+      const landing = regrasp.drop?.observations.find(sample => sample.step === i);
+      if (landing) {
+        const [x, y] = landing.center;
+        marker.hidden = false;
+        marker.className = "measured";
+        Object.assign(marker.style, {left: x / 256 * 100 + "%", top: y / 256 * 100 + "%",
+                                    width: "5%", height: "5%"});
+        get("caption").textContent += ` ／ ボウルの推定中心 (${x}, ${y}) px`;
+        get("action").textContent += i === interrupt ? "\n落下先が安定" : "\n落下先を再観測";
+      }
       if (wait?.first_miss && i >= detected && (!wait.result || i < wait.result.step)) {
         get("action").textContent += `\n空振り後も SmolVLA を継続 ／ 観察 ${i - detected} / ${wait.limit}`;
       }
