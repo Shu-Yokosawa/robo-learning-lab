@@ -137,10 +137,10 @@ def evaluate(path, trial, clean, *, video=True):
     return row
 
 
-def summarize(rows):
-    if ([row["state"] for row in rows] != list(run.STARTS)
+def summarize(rows, *, states=run.STARTS):
+    if ([row["state"] for row in rows] != list(states)
             or len({row["initial_front"] for row in rows}) != len(rows)):
-        raise ValueError("Expected all nine distinct initial states in order")
+        raise ValueError("Expected all distinct initial states in order")
     losses = [row for row in rows if row["physical_loss"] is not None]
     totals = dict(trials=len(rows), losses=len(losses),
                   full_windows=sum(r["applied_until"] == r["last"] for r in rows),

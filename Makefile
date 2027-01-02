@@ -59,6 +59,7 @@ APPROACH_HOLDOUT ?= artifacts/approach-holdout-01
 RIM_ASSIST ?= artifacts/rim-assist-01
 PLACEMENT_TRIAL ?= final
 PLACEMENT_REFINE ?= artifacts/placement-refine-03
+PLACEMENT_HOLDOUT ?= artifacts/placement-holdout-01
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -266,3 +267,10 @@ placement-refine:
 
 placement-refine-review:
 	$(SIM)/python -u src/lab/placement_review.py "$(PLACEMENT_REFINE)" "$(RIM_ASSIST)"
+
+.PHONY: placement-holdout placement-holdout-resume placement-holdout-review
+placement-holdout placement-holdout-resume:
+	HF_HUB_OFFLINE=1 $(SIM)/python -u src/lab/placement_holdout.py "$(PLACEMENT_HOLDOUT)" $(if $(filter placement-holdout-resume,$@),--resume) < /dev/null
+
+placement-holdout-review:
+	$(SIM)/python -u src/lab/placement_holdout_review.py "$(PLACEMENT_HOLDOUT)"

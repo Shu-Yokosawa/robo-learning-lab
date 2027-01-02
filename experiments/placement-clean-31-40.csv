@@ -1,0 +1,11 @@
+state,initial_front,first_lift,retry,detected_drop,matched_selective,success,reason,steps,seconds,cloud_cost_jpy,last_20_on_plate,on_plate_count,release_gap_m,hand_rise_m,video_frames,max_frame_mae,eligible
+31,7cac2c5391ea7c7bb83df75e8f87bd2b36de527036a3e202a0e775c7069b64a9,54,,False,True,True,success,82,100.859,0,True,42,0.079299,0.093829,83,1.896,True
+32,b0a7b8c0df68f0d019d214249ec293494d0e451787ff736ae24721be0a7ae054,54,,False,True,True,success,79,97.335,0,True,42,0.079299,0.090861,80,1.873,True
+33,b9a0d4ffcd2a400eb333aba5751a4b0dce75e1dd6db4330dcf038187968e5723,55,,False,True,True,success,79,103.5596,0,True,42,0.079295,0.094867,80,1.901,True
+34,e86b33da0ba28430298eebccab307a4dd063b8ee99629c8a32b7feda5a715e9b,56,,False,True,True,success,81,100.7342,0,True,42,0.079299,0.093262,82,1.889,True
+35,9afd3307220b6be95b734f68e12f8f4fdb71a2c181c024ee8b62ba9d09c02091,113,,False,True,True,success,140,154.7534,0,True,42,0.079309,0.096366,141,1.859,True
+36,b095fb84b3de056280ec46f85dd10d1fac036144298e4d53af0a3c685c80b288,96,70,False,True,True,success,133,152.6253,0,True,42,0.079299,0.091295,134,1.909,True
+37,b61bb53be74374cfdc6aedc2e305bd141cb5482ee29dd0049c793a32cc7c3508,60,,False,True,True,success,87,107.8508,0,True,42,0.079299,0.102675,88,1.987,True
+38,213392dbf3fffc1e35850249abd3663b0c3b094f713645a7d629fe12af443376,88,,False,True,True,success,113,133.8409,0,True,41,0.079299,0.096651,114,2.044,True
+39,428c8059c2c16a8a19977846e05f3474467954900e330aa5a05344f61356d8b5,55,,False,True,True,success,95,121.6662,0,True,42,0.079383,0.094608,96,1.869,True
+40,e941d1cf9917fcf12d3a7c7caa09453886622b7595d3ae1ff1b8f5fc34266484,58,,False,True,True,success,89,102.3984,0,True,42,0.079297,0.093599,90,1.908,True
