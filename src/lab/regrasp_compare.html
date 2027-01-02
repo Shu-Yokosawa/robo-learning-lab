@@ -39,11 +39,21 @@
   const rows = __ROWS__, get = id => document.getElementById(id);
   get("suite").textContent = "LIBERO-SPATIAL / 03　配置 " + rows[0].state + "〜" + rows.at(-1).state;
   const slider = get("slider"), play = get("play"), state = get("state"), jump = get("jump");
+  const rim = rows[0].referencePath != null;
+  if (rim) {
+    get("baseLink").textContent = "#24　補正前 ↗";
+    get("ruaLink").textContent = "再把持前の縁合わせ ↗";
+    get("base").alt = "補正前の観測";
+    get("rua").alt = "縁合わせを追加した観測";
+    jump.textContent = "補正開始へ";
+  }
   let row, timer;
   for (const r of rows) {
     const label = r.regressed ? "悪化" : r.recovered ? "復旧" : !r.success ? "両方失敗"
       : r.intervened ? "介入あり" : r.detected_step != null ? "介入見送り" : "介入なし";
-    state.add(new Option("配置 " + r.state + "　" + label, r.state));
+    const outcome = rim ? (r.sustained_relift == null ? "保持できず"
+      : r.success ? "再把持・配置成功" : "再把持成功・配置未達") : label;
+    state.add(new Option("配置 " + r.state + "　" + outcome, r.state));
   }
   function show(i) {
     slider.value = i;
@@ -54,19 +64,21 @@
       get(id).src = path + get("camera").value + "-" + String(Math.min(i, end)).padStart(3, "0") + ".png";
       get(caption).textContent = (success ? "成功" : "失敗") + " ／ " + end + " 操作" + (i >= end ? "（終了）" : "");
     }
-    render("base", "left", "smolvla", row.baseline_steps, row.baseline_success);
-    render("rua", "right", "smolvla_rua", row.steps, row.success);
+    render("base", "left", row.referencePath ?? "smolvla", row.baseline_steps, row.baseline_success);
+    render("rua", "right", rim ? "." : "smolvla_rua", row.steps, row.success);
   }
   function stop() { clearInterval(timer); play.textContent = "再生"; timer = null; }
   state.onchange = () => {
     stop();
     row = rows.find(r => r.state === +state.value);
     slider.max = Math.max(row.steps, row.baseline_steps);
-    const detected = row.detected_step ?? row.interrupt_step;
+    const detected = row.begin_after ?? row.detected_step ?? row.interrupt_step;
     jump.hidden = detected == null;
     const reasons = {misaligned: "横ずれで即時介入", second_miss: "再度の空振りで介入",
       stalled: "待機上限で介入", self_grasp: "自力把持と推定し介入見送り", uncertain: "把持の可能性があり介入見送り"};
-    const events = [[detected, "空振りを検出"], [row.decision_step, reasons[row.wait_outcome]],
+    const events = rim ? [[detected, "ここまで一致"], [row.transport_after, "運搬へ移行"],
+                    [row.sustained_relift, "連続保持の開始"], [row.release_request, "開放指令"]]
+                  : [[detected, "空振りを検出"], [row.decision_step, reasons[row.wait_outcome]],
                     [row.baseline_reclose_step, "単体が指を閉じ直す"],
                     [row.retry_step, "併用が再推論を開始"], [row.retry_lift_step, "再把持で持ち上げ"],
                     [row.reason === "retry_limit" ? row.steps : null, "再度の空振りで停止"]];
@@ -76,7 +88,7 @@
   };
   get("camera").onchange = () => show(+slider.value);
   slider.oninput = () => { stop(); show(+slider.value); };
-  jump.onclick = () => { stop(); show(row.detected_step ?? row.interrupt_step); };
+  jump.onclick = () => { stop(); show(row.begin_after ?? row.detected_step ?? row.interrupt_step); };
   play.onclick = () => {
     if (timer) return stop();
     if (+slider.value >= +slider.max) show(0);

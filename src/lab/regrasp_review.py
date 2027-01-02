@@ -70,8 +70,9 @@ def audit(directory, record, *, controller=regrasp.RegraspAndPlace):
     replayed = agent.report()
     if "placement" in info:
         replayed["placement"]["tool_seconds"] = info["placement"]["tool_seconds"]
+    expected = [info["retry_step"], info.get("rim", {}).get("transport")]
     if (replayed != info or j != len(predictions)
-            or resets != ([] if info["retry_step"] is None else [info["retry_step"]])):
+            or resets != [step for step in expected if step is not None]):
         raise ValueError("Inconsistent regrasp decisions or prediction count")
 
 

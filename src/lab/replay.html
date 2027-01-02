@@ -15,6 +15,8 @@
   #target { position: absolute; transform: translate(-50%, -50%); border: 2px dashed #ffe07a;
             border-radius: 50%; box-sizing: border-box; filter: drop-shadow(0 1px 1px #152832) }
   #target.measured { border: 2px solid #66ffed }
+  #rimEdges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+  #rimEdges[hidden] { display: none }
   section { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums }
   button { background: #80e0c7; border: 0; border-radius: 6px; padding: .6rem; min-width: 6em;
            color: #10191d; cursor: pointer; font: inherit }
@@ -27,7 +29,12 @@
 <main>
   <figure><div class="view"><img id="front" alt="正面カメラ"><span id="target" hidden></span></div>
     <figcaption id="caption">正面カメラ</figcaption></figure>
-  <figure><img id="wrist" alt="手首カメラ"><figcaption>手首カメラ</figcaption></figure>
+  <figure><div class="view"><img id="wrist" alt="手首カメラ">
+    <svg id="rimEdges" viewBox="0 0 256 256" hidden aria-hidden="true">
+      <path id="rimAim" stroke="#ffe07a" stroke-width="2" fill="none"/>
+      <path id="rimObserved" stroke="#13eed2" stroke-dasharray="4 2" fill="none"/>
+    </svg>
+  </div><figcaption id="wristLabel">手首カメラ</figcaption></figure>
 </main>
 <section>
   <button id="play">再生</button>
@@ -47,12 +54,14 @@
   const wait = regrasp?.wait;
   const detected = wait?.first_miss?.step ?? interrupt;
   const placement = regrasp?.placement;
+  const rim = regrasp?.rim;
+  const rimSteps = Object.values(rim?.phases ?? {}).flat().length;
   const fault = run.policy && run.window ? {shift: "把持前の横ずれ", delay: "閉じ始めの遅れ",
     open: "把持中の一時開放", height: "補足・高さ方向のずれ"}[run.fault] : null;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (fault) {
     const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機",
-                    drop: "落下復旧", approach: "再把持後の開放補正"}[run.policy];
+                    drop: "落下復旧", approach: "再把持後の開放補正", rim: "再把持前の縁合わせ"}[run.policy];
     get("result").textContent += `　${method} ／ ${fault}（${run.window[0]}〜${run.window[1]} 操作目）`;
   }
   if (run.mode === "rua_mock") {
@@ -63,7 +72,7 @@
   }
   if (run.mode === "smolvla_rua") {
     const decisions = run.recovery.decisions.length + Number(!!run.recovery.initial_decision)
-      + (placement?.decisions.length || 0) + Number(!!placement?.initial_decision);
+      + (placement?.decisions.length || 0) + Number(!!placement?.initial_decision) + rimSteps;
     get("result").textContent += `　SmolVLA ${run.predictions.length} 操作 ／ RUA ${decisions} 判断`;
     if (regrasp) {
       get("result").textContent += regrasp.retry_step == null ? "　RUA 再試行なし" : "　RUA 再試行 1 回";
@@ -85,6 +94,11 @@
       get(camera).src = camera + "-" + String(i).padStart(3, "0") + ".png";
     }
     get("counter").textContent = i + " / " + count;
+    const sample = rim?.samples.find(s => s.step === i);
+    if (rim) {
+      get("rimEdges").toggleAttribute("hidden", !sample?.point);
+      get("wristLabel").textContent = "手首カメラ";
+    }
     const tracked = placement
       ? placement.tracking.find(entry => entry.step === i - regrasp.retry_step)
       : run.recovery?.tracking?.find(entry => entry.step === i);
@@ -109,7 +123,9 @@
       get("action").textContent += `\n外乱中 ／ ${k === 1 ? "Y" : k === 2 ? "Z" : "指"}の指令 ${s.requested[k].toFixed(3)} → 実操作 ${s.action[k].toFixed(3)}`;
     }
     const retreat = interrupt != null && i > interrupt && i <= interrupt + regrasp.decisions.length;
-    const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0);
+    const assist = rim?.begin != null && i > rim.begin && i <= rim.begin + rimSteps;
+    const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0)
+      - (rim?.begin != null && i > rim.begin ? rimSteps : 0);
     if (regrasp) {
       const landing = regrasp.drop?.observations.find(sample => sample.step === i);
       if (landing) {
@@ -134,8 +150,19 @@
       if (retreat) get("action").textContent += `\nRUA  退避 ${i - interrupt} ／ 指を開く`;
       if (i === regrasp.retry_step) get("action").textContent += "\n次の操作から再推論";
       if (regrasp.retry_step != null && i > regrasp.retry_step) {
-        if (prediction < run.predictions.length) {
-          get("action").textContent += "\nSmolVLA  再試行";
+        if (sample?.point) {
+          const [u, v] = sample.point, [x, y] = rim.target;
+          get("rimObserved").setAttribute("d", `M${u} 0V210 M0 ${v}H256`);
+          get("rimAim").setAttribute("d", `M${x-7} ${y}h14 M${x} ${y-7}v14`);
+          get("wristLabel").textContent += " ／ 縁の左端・上端（緑）と目標（黄）";
+          const error = sample.point.map((value, k) => (value - rim.target[k]).toFixed(1));
+          get("action").textContent += "\n縁の左端・上端と目標との差 (px)  [" + error.join(", ") + "]";
+        }
+        if (assist) {
+          const j = i - rim.begin;
+          get("action").textContent += "\nRUA  " + (j <= 10 ? "縁合わせ" : j <= 20 ? "指を閉じる" : "持ち上げ");
+        } else if (prediction < run.predictions.length) {
+          get("action").textContent += rim?.transport != null && i > rim.transport ? "\nSmolVLA  運搬" : "\nSmolVLA  再試行";
         } else if (placement?.approach_step != null) {
           const k = i - regrasp.retry_step - 1;
           const releasing = placement.release_step != null && k >= placement.release_step;
@@ -152,7 +179,7 @@
         }
       }
     }
-    if (i && !retreat && (run.mode === "smolvla" || run.mode === "smolvla_rua") && prediction < run.predictions.length) {
+    if (i && !retreat && !assist && (run.mode === "smolvla" || run.mode === "smolvla_rua") && prediction < run.predictions.length) {
       const raw = run.predictions[prediction].raw[6], grip = run.steps[i-1].action[6];
       const label = grip > 0 ? "閉じる" : grip < 0 ? "開く" : "目標を維持";
       get("action").textContent += `\nグリッパー  ${raw.toFixed(4)} → ${grip}（${label}）`;
