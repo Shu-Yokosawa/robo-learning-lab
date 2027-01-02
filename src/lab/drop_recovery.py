@@ -132,17 +132,17 @@ def trial_meta():
                 window=grasp_faults.WINDOWS["open"], controller="DropRecovery")
 
 
-def run(path):
+def run(path, trial=None, controller=DropRecovery):
     import torch
 
     if path.exists():
         raise FileExistsError(path)
-    trial = trial_meta()
+    trial = trial or trial_meta()
     print("Gripper probe", closed_loop.probe(trial["config"]))
     vision = rua_vision.Overlap()
     policy = smolvla.load_policy(trial["config"]["seed"])
     grasp_faults.rollout(path, trial, policy, torch.get_rng_state(), vision,
-                         agent_factory=DropRecovery)
+                         agent_factory=controller)
 
 
 if __name__ == "__main__":

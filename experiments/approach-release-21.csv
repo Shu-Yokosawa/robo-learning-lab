@@ -1,0 +1,2 @@
+state,retry_step,lift_step,approach_after,initial_xy_m,before_open_xy_m,closest_step,closest_xy_m,release_request,final_xy_m,baseline_final_xy_m,baseline_steps,baseline_success,steps,vla_steps,alignment_steps,open_steps,success,reason,baseline_seconds,seconds,cloud_cost_jpy,last_20_on_plate,on_plate_count,release_gap_m,hand_rise_m,video_frames,max_frame_mae
+21,77,104,117,0.037647,0.004177,125,0.003876,125,0.011506,0.154744,280,False,127,107,7,3,True,success,343.0309,149.1356,0,True,42,0.079344,0.10299,128,2.052

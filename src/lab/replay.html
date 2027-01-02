@@ -51,7 +51,8 @@
     open: "把持中の一時開放", height: "補足・高さ方向のずれ"}[run.fault] : null;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (fault) {
-    const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機", drop: "落下復旧"}[run.policy];
+    const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機",
+                    drop: "落下復旧", approach: "再把持後の開放補正"}[run.policy];
     get("result").textContent += `　${method} ／ ${fault}（${run.window[0]}〜${run.window[1]} 操作目）`;
   }
   if (run.mode === "rua_mock") {
@@ -135,6 +136,16 @@
       if (regrasp.retry_step != null && i > regrasp.retry_step) {
         if (prediction < run.predictions.length) {
           get("action").textContent += "\nSmolVLA  再試行";
+        } else if (placement?.approach_step != null) {
+          const k = i - regrasp.retry_step - 1;
+          const releasing = placement.release_step != null && k >= placement.release_step;
+          const phase = releasing ? "開放" : k === placement.approach_step ? "減速" : "位置合わせ";
+          get("action").textContent += "\nRUA  " + phase;
+          const obs = placement.tracking.find(entry => entry.step === k);
+          if (obs) {
+            const error = obs.error_m.map(v => (1000 * v).toFixed(1)).join(", ");
+            get("action").textContent += "\n操作前の手先目標との差 (mm)  [" + error + "]";
+          }
         } else if (placement) {
           const j = prediction - run.predictions.length;
           get("action").textContent += `\nRUA  配置補正 ${j+1} ／ ${placement.decisions[j].tool}`;
