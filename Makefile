@@ -57,6 +57,8 @@ DROP_RECOVERY ?= artifacts/drop-recovery-01
 APPROACH_RELEASE ?= artifacts/approach-release-01
 APPROACH_HOLDOUT ?= artifacts/approach-holdout-01
 RIM_ASSIST ?= artifacts/rim-assist-01
+PLACEMENT_TRIAL ?= final
+PLACEMENT_REFINE ?= artifacts/placement-refine-03
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -257,3 +259,10 @@ rim-assist:
 
 rim-assist-review:
 	$(SIM)/python -u src/lab/rim_review.py "$(RIM_ASSIST)" "$(APPROACH_HOLDOUT)"
+
+.PHONY: placement-refine placement-refine-review
+placement-refine:
+	HF_HUB_OFFLINE=1 $(SIM)/python -u src/lab/placement_refine.py "$(PLACEMENT_REFINE)" --trial "$(PLACEMENT_TRIAL)" < /dev/null
+
+placement-refine-review:
+	$(SIM)/python -u src/lab/placement_review.py "$(PLACEMENT_REFINE)" "$(RIM_ASSIST)"

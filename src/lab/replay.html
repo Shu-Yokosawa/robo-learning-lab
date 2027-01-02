@@ -61,7 +61,8 @@
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
   if (fault) {
     const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機",
-                    drop: "落下復旧", approach: "再把持後の開放補正", rim: "再把持前の縁合わせ"}[run.policy];
+                    drop: "落下復旧", approach: "再把持後の開放補正", rim: "再把持前の縁合わせ",
+                    refine: "把持方向の再判定と降下"}[run.policy];
     get("result").textContent += `　${method} ／ ${fault}（${run.window[0]}〜${run.window[1]} 操作目）`;
   }
   if (run.mode === "rua_mock") {
@@ -166,9 +167,14 @@
         } else if (placement?.approach_step != null) {
           const k = i - regrasp.retry_step - 1;
           const releasing = placement.release_step != null && k >= placement.release_step;
-          const phase = releasing ? "開放" : k === placement.approach_step ? "減速" : "位置合わせ";
+          const phase = releasing ? "開放" : run.policy === "refine" ? "位置合わせ・降下"
+            : k === placement.approach_step ? "減速" : "位置合わせ";
           get("action").textContent += "\nRUA  " + phase;
           const obs = placement.tracking.find(entry => entry.step === k);
+          if (obs?.source) {
+            const method = {wide: "広範囲で再判定", both: "両方で確認", original: "従来の範囲"}[obs.source];
+            get("action").textContent += "\n把持方向  " + method + " ／ 奥行き補正 " + (obs.ahead_m * 1000).toFixed(1) + " mm";
+          }
           if (obs) {
             const error = obs.error_m.map(v => (1000 * v).toFixed(1)).join(", ");
             get("action").textContent += "\n操作前の手先目標との差 (mm)  [" + error + "]";

@@ -103,6 +103,10 @@ def review(root, reference):
         row = evaluate(root, reference, state, meta)
         rows.append(row)
         print(state, row["sustained_relift"], row["reason"], row["last_20_on_plate"])
+    write_report(root, reference, meta, rows)
+
+
+def write_report(root, reference, meta, rows, *, refine=False):
     totals = dict(held=sum(r["sustained_relift"] is not None for r in rows),
                   successes=sum(r["success"] for r in rows),
                   stable=sum(r["last_20_on_plate"] is True for r in rows),
@@ -112,7 +116,7 @@ def review(root, reference):
     (root / "summary.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
     challenge.write_csv(root, rows)
     relative = quote(Path(os.path.relpath(reference, root)).as_posix())
-    display = [dict(r, referencePath=relative, recovered=r["success"]) for r in rows]
+    display = [dict(r, referencePath=relative, recovered=r["success"], refine=refine) for r in rows]
     template = Path(__file__).with_name("regrasp_compare.html").read_text()
     (root / "compare.html").write_text(template.replace(
         "__ROWS__", json.dumps(display, allow_nan=False).replace("<", r"\u003c")))

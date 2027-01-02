@@ -34,17 +34,21 @@
   <output id="counter"></output>
 </section>
 <p id="events"></p>
+<p hidden id="inspection"><span id="errors"></span>　<a id="releaseLink">開放・退避の動画 ↗</a></p>
 <p>同じ操作数で比較します。先に終了した側は最終画像を保持します。各方式のリンクから操作の詳細を確認できます。</p>
 <script>
   const rows = __ROWS__, get = id => document.getElementById(id);
-  get("suite").textContent = "LIBERO-SPATIAL / 03　配置 " + rows[0].state + "〜" + rows.at(-1).state;
+  const states = rows.map(r => r.state);
+  get("suite").textContent = "LIBERO-SPATIAL / 03　配置 " + (states.length <= 3
+    ? states.join("・") : states[0] + "〜" + states.at(-1));
   const slider = get("slider"), play = get("play"), state = get("state"), jump = get("jump");
   const rim = rows[0].referencePath != null;
+  const refine = rows[0].refine === true;
   if (rim) {
-    get("baseLink").textContent = "#24　補正前 ↗";
-    get("ruaLink").textContent = "再把持前の縁合わせ ↗";
+    get("baseLink").textContent = refine ? "#26　再把持補正のみ ↗" : "#24　補正前 ↗";
+    get("ruaLink").textContent = refine ? "#27　把持方向の再判定と降下 ↗" : "再把持前の縁合わせ ↗";
     get("base").alt = "補正前の観測";
-    get("rua").alt = "縁合わせを追加した観測";
+    get("rua").alt = refine ? "配置制御を改善した観測" : "縁合わせを追加した観測";
     jump.textContent = "補正開始へ";
   }
   let row, timer;
@@ -73,6 +77,15 @@
     row = rows.find(r => r.state === +state.value);
     slider.max = Math.max(row.steps, row.baseline_steps);
     const detected = row.begin_after ?? row.detected_step ?? row.interrupt_step;
+    const inspected = refine && row.last_20_on_plate != null;
+    get("inspection").hidden = !inspected;
+    if (inspected) {
+      const mm = m => (Math.abs(m) * 1000).toFixed(1);
+      get("errors").textContent = "開放直前の手先の誤差　水平 " + mm(row.last_xy_error_m)
+        + " mm ／ 鉛直 " + mm(row.last_z_error_m) + " mm　皿上 " + row.on_plate_count
+        + " / 42 操作（最後の 20 操作 " + (row.last_20_on_plate ? "合格" : "未達") + "）";
+      get("releaseLink").href = "./state-" + row.state + "/release/rollout.mp4";
+    }
     jump.hidden = detected == null;
     const reasons = {misaligned: "横ずれで即時介入", second_miss: "再度の空振りで介入",
       stalled: "待機上限で介入", self_grasp: "自力把持と推定し介入見送り", uncertain: "把持の可能性があり介入見送り"};
