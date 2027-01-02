@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>外乱試験 | LIBERO-Spatial 03</title>
+<style>
+  body { max-width: 1060px; margin: 4vh auto; padding: 0 14px; background: #10191d;
+         color: #f0f5f6; font: 16px/1.6 system-ui,sans-serif; font-variant-numeric: tabular-nums }
+  h1 { font-size: 1.4rem; margin: 0 0 1rem }
+  header, p { color: #adc5ce; font-size: .9rem }
+  main { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+  figure { margin: 10px 0 }
+  a { color: #80e0c7 }
+  img { width: 100%; border-radius: 8px; background: #24363d; display: block; margin: 5px 0 }
+  section { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+  button, select { border: 0; border-radius: 6px; padding: .45rem; cursor: pointer; font: inherit }
+  button { background: #80e0c7; color: #10191d }
+  input { flex: 1; min-width: 100px; accent-color: #80e0c7 }
+  #phase { font-weight: bold; color: #ffda82 }
+  @media (max-width:600px) { main { gap: 5px; font-size: .8rem } }
+</style>
+<header>LIBERO-SPATIAL / 03　配置 21</header>
+<h1>外乱を受けた後の動作を比べる</h1>
+<section>
+  <select id="fault" aria-label="外乱"></select>
+  <select id="camera" aria-label="カメラ"><option value="front">正面</option><option value="wrist">手首</option></select>
+  <button id="jump">外乱の直前へ</button>
+</section>
+<p><span id="phase"></span>　<span id="exposure"></span></p>
+<main>
+  <figure><a id="link0">SmolVLA 単体 ↗</a><img id="img0" alt="単体"><figcaption id="cap0"></figcaption></figure>
+  <figure><a id="link1">即時介入 ↗</a><img id="img1" alt="即時介入"><figcaption id="cap1"></figcaption></figure>
+  <figure><a id="link2">選択待機 ↗</a><img id="img2" alt="選択待機"><figcaption id="cap2"></figcaption></figure>
+</main>
+<section>
+  <button id="play">再生</button>
+  <input id="slider" type="range" min="0" value="0" aria-label="ステップ">
+  <output id="counter"></output>
+</section>
+<p>操作数を揃えて再生します。先に終了した試行は最終画像を保持します。各方式のリンクから実際の指令と操作の差を確認できます。</p>
+<script>
+  const rows = __ROWS__, get = id => document.getElementById(id);
+  const slider = get("slider"), play = get("play"), fault = get("fault");
+  const names = {shift: "把持前の横ずれ", delay: "閉じ始めの遅れ", open: "把持中の一時開放", height: "補足・高さ方向のずれ"};
+  for (const key of new Set(rows.map(r => r.fault))) fault.add(new Option(names[key],key));
+  let trials, timer;
+  function show(i) {
+    slider.value = i;
+    get("counter").textContent = i + " / " + slider.max;
+    get("phase").textContent = i < trials[0].first ? "外乱前" : i <= trials[0].last ? "外乱中" : "外乱後";
+    trials.forEach((r,j) => {
+      const path = r.fault + "/" + r.policy + "/";
+      get("link"+j).href = path + "replay.html";
+      get("img"+j).src = path + get("camera").value + "-" + String(Math.min(i,r.steps)).padStart(3,"0") + ".png";
+      let text = (r.success ? "成功" : "失敗") + " ／ " + r.steps + " 操作";
+      if (i >= r.steps) text += "（終了）";
+      if (r.detected_step != null && i >= r.detected_step) {
+        if (r.interrupt_step != null && i >= r.interrupt_step) text += " ／ 介入あり";
+        else if (i < r.detected_step + r.wait_steps) text += " ／ 観察中";
+        else text += " ／ 介入見送り";
+      }
+      get("cap"+j).textContent = text;
+    });
+  }
+  function stop() { clearInterval(timer); play.textContent = "再生"; timer = null; }
+  fault.onchange = () => {
+    stop();
+    trials = rows.filter(r => r.fault === fault.value);
+    slider.max = Math.max(...trials.map(r=>r.steps));
+    const r = trials[0];
+    get("exposure").textContent = r.first + "〜" + r.last + " 操作目 ／ " +
+      (r.fault === "shift" ? "Y 方向の指令に +0.7" : r.fault === "height" ? "Z 方向の指令に +1.0" : "指を開く指令に固定");
+    show(r.first-1);
+  };
+  get("camera").onchange = () => show(+slider.value);
+  slider.oninput = () => { stop(); show(+slider.value); };
+  get("jump").onclick = () => { stop(); show(trials[0].first-1); };
+  play.onclick = () => {
+    if (timer) return stop();
+    if (+slider.value >= +slider.max) show(0);
+    timer = setInterval(() => { show(+slider.value+1); if (+slider.value >= +slider.max) stop(); }, 100);
+    play.textContent = "一時停止";
+  };
+  fault.onchange();
+</script>
+</html>

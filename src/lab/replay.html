@@ -47,7 +47,13 @@
   const wait = regrasp?.wait;
   const detected = wait?.first_miss?.step ?? interrupt;
   const placement = regrasp?.placement;
+  const fault = run.policy && run.window ? {shift: "把持前の横ずれ", delay: "閉じ始めの遅れ",
+    open: "把持中の一時開放", height: "補足・高さ方向のずれ"}[run.fault] : null;
   get("result").textContent = `初期状態 ${run.config.initial_state_id}　${run.success ? "成功" : "未達成"}（${run.reason}）`;
+  if (fault) {
+    const method = {smolvla: "単体", immediate: "即時介入", selective: "選択待機"}[run.policy];
+    get("result").textContent += `　${method} ／ ${fault}（${run.window[0]}〜${run.window[1]} 操作目）`;
+  }
   if (run.mode === "rua_mock") {
     get("result").textContent += `　模擬 RUA ／ 判断 ${run.decisions.length} 回・再判断 ${run.retries} 回`;
   }
@@ -97,6 +103,10 @@
     const pos = run.frames[i].eef_position.map(v => v.toFixed(4)).join(", ");
     get("action").textContent = (i ? "行動  [" + run.steps[i-1].action.join(", ") + "]" : "初期状態")
       + "\n手先位置 (m)  [" + pos + "]";
+    if (fault && i >= run.window[0] && i <= run.window[1]) {
+      const k = run.fault === "shift" ? 1 : run.fault === "height" ? 2 : 6, s = run.steps[i-1];
+      get("action").textContent += `\n外乱中 ／ ${k === 1 ? "Y" : k === 2 ? "Z" : "指"}の指令 ${s.requested[k].toFixed(3)} → 実操作 ${s.action[k].toFixed(3)}`;
+    }
     const retreat = interrupt != null && i > interrupt && i <= interrupt + regrasp.decisions.length;
     const prediction = i - 1 - (interrupt != null && i > interrupt ? regrasp.decisions.length : 0);
     if (regrasp) {
@@ -145,7 +155,11 @@
     play.textContent = "再生";
   }
   slider.oninput = () => { stop(); show(+slider.value); };
-  if (detected != null) {
+  if (fault) {
+    get("jump").hidden = false;
+    get("jump").textContent = "外乱の直前へ";
+    get("jump").onclick = () => { stop(); show(run.window[0] - 1); };
+  } else if (detected != null) {
     get("jump").hidden = false;
     get("jump").textContent = "空振りへ";
     get("jump").onclick = () => { stop(); show(detected); };

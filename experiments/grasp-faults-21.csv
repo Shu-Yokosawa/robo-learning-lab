@@ -1,0 +1,10 @@
+fault,policy,state,first,last,changed_steps,success,reason,recovered,regressed,last_20_on_plate,steps,seconds,cloud_cost_jpy,detected_step,wait_steps,wait_outcome,interrupt_step,retreat_steps,retry_step,placement_steps,vla_steps,y_change_m,z_change_m,gap_before_m,gap_end_m,clean_gap_end_m,stage,close_step,lift_step,near_step,loss_step,max_lift_m,final_xy_m,first_open_after_close,next_close_step,first_min_gap_m,video_frames,max_frame_mae
+shift,smolvla,21,36,41,6,True,success,False,False,True,85,103.8605,0,,0,,,0,,0,85,0.042858,-0.001304,0.07949,0.079608,0.079608,success,42,54,77,,0.11278,0.01194,81,,0.011944,86,2.002
+shift,immediate,21,36,41,6,True,success,False,False,True,85,109.6141,0,,0,,,0,,0,85,0.042858,-0.001304,0.07949,0.079608,0.079608,success,42,54,77,,0.11278,0.01194,81,,0.011944,86,2.002
+shift,selective,21,36,41,6,True,success,False,False,True,85,124.116,0,,0,,,0,,0,85,0.042858,-0.001304,0.07949,0.079608,0.079608,success,42,54,77,,0.11278,0.01194,81,,0.011944,86,2.002
+delay,smolvla,21,42,51,10,True,success,False,False,True,96,112.3432,0,,0,,,0,,0,96,0.000376,-0.003525,0.079608,0.079747,0.011211,success,52,64,90,,0.11789,0.01399,,,0.00491,97,1.96
+delay,immediate,21,42,51,10,True,success,False,False,True,96,114.9947,0,,0,,,0,,0,96,0.000376,-0.003525,0.079608,0.079747,0.011211,success,52,64,90,,0.11789,0.01399,,,0.00491,97,1.96
+delay,selective,21,42,51,10,True,success,False,False,True,96,118.0689,0,,0,,,0,,0,96,0.000376,-0.003525,0.079608,0.079747,0.011211,success,52,64,90,,0.11789,0.01399,,,0.00491,97,1.96
+open,smolvla,21,60,67,8,False,step_limit,False,False,,280,305.4048,0,,0,,,0,,0,280,-5.2e-05,0.000234,0.004781,0.058054,0.004778,possible_drop,42,55,,63,0.07309,0.1368,60,68,0.004781,281,2.079
+open,immediate,21,60,67,8,False,step_limit,False,False,,280,301.2483,0,,0,,,0,,0,280,-5.2e-05,0.000234,0.004781,0.058054,0.004778,possible_drop,42,55,,63,0.07309,0.1368,60,68,0.004781,281,2.079
+open,selective,21,60,67,8,False,step_limit,False,False,,280,299.5534,0,,0,,,0,,0,280,-5.2e-05,0.000234,0.004781,0.058054,0.004778,possible_drop,42,55,,63,0.07309,0.1368,60,68,0.004781,281,2.079

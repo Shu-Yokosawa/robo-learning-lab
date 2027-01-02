@@ -51,6 +51,8 @@ REGRASP_PLACE ?= artifacts/regrasp-place-01
 REGRASP_HOLDOUT ?= artifacts/regrasp-holdout-01
 WAIT_MODE ?= selective
 WAIT_HOLDOUT ?= artifacts/wait-holdout-01
+GRASP_FAULTS ?= artifacts/grasp-faults-01
+GRASP_HEIGHT ?= artifacts/grasp-height-01
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -199,3 +201,23 @@ wait-holdout-resume:
 
 wait-holdout-review:
 	$(SIM)/python -u src/lab/wait_holdout_review.py "$(WAIT_HOLDOUT)"
+
+.PHONY: grasp-faults grasp-faults-resume grasp-faults-review
+grasp-faults:
+	$(SIM)/python -u src/lab/grasp_faults.py "$(GRASP_FAULTS)" < /dev/null
+
+grasp-faults-resume:
+	$(SIM)/python -u src/lab/grasp_faults.py "$(GRASP_FAULTS)" --resume < /dev/null
+
+grasp-faults-review:
+	$(SIM)/python -u src/lab/grasp_faults_review.py "$(GRASP_FAULTS)" "$(WAIT_HOLDOUT)"
+
+.PHONY: grasp-height grasp-height-resume grasp-height-review
+grasp-height:
+	$(SIM)/python -u src/lab/grasp_faults.py "$(GRASP_HEIGHT)" --height < /dev/null
+
+grasp-height-resume:
+	$(SIM)/python -u src/lab/grasp_faults.py "$(GRASP_HEIGHT)" --height --resume < /dev/null
+
+grasp-height-review:
+	$(SIM)/python -u src/lab/grasp_faults_review.py "$(GRASP_HEIGHT)" "$(WAIT_HOLDOUT)" --height
