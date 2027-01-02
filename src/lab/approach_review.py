@@ -71,8 +71,15 @@ def review(path, reference):
         requested = grasp_faults_review.requested_record(trial)
         regrasp_review.audit(directory, requested, controller=controller)
     row = compare(base, record)
+    row.update(release_metrics(path, record))
+    row.update(smolvla_review.video(path, record))
+    challenge.write_csv(path, [row])
+    print(json.dumps(row, indent=2, allow_nan=False))
+
+
+def release_metrics(path, record):
     stable = paired.release(path, record)
-    row.update(last_20_on_plate=stable, on_plate_count=None, release_gap_m=None, hand_rise_m=None)
+    row = dict(last_20_on_plate=stable, on_plate_count=None, release_gap_m=None, hand_rise_m=None)
     if record["success"]:
         check = json.loads((path / "release/check.json").read_text())
         if len(check["frames"]) != 42:
@@ -86,9 +93,7 @@ def review(path, reference):
             pass
         row.update(on_plate_count=sum(check["on_plate"]),
                    release_gap_m=round(gap, 6), hand_rise_m=round(rise, 6))
-    row.update(smolvla_review.video(path, record))
-    challenge.write_csv(path, [row])
-    print(json.dumps(row, indent=2, allow_nan=False))
+    return row
 
 
 if __name__ == "__main__":

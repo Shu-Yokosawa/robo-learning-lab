@@ -39,8 +39,8 @@ def protocol(height=False):
     }
 
 
-def actuate(request, fault, step):
-    first, last = ALL_WINDOWS[fault]
+def actuate(request, fault, step, *, window=None):
+    first, last = ALL_WINDOWS[fault] if window is None else window
     action = request.copy()
     if first <= step <= last:
         if fault == "shift":
@@ -97,7 +97,7 @@ def rollout(path, trial, policy, rng, vision, *, agent_factory=None):
             request = closed_loop.command(values)
             predictions.append(dict(raw=values, seconds=round(time.monotonic() - start, 4)))
         requests.append(request)
-        return actuate(request, trial["fault"], len(requests))
+        return actuate(request, trial["fault"], len(requests), window=trial["window"])
 
     def capture(index, obs):
         frame = lab.frame(path, index, obs, False)

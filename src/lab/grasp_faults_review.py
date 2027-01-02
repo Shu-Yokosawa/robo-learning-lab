@@ -17,16 +17,19 @@ import wait_holdout_review
 import wait_regrasp
 
 
-def requested_record(record):
+def requested_record(record, *, expected_window=None, allow_early_finish=False):
     """Check the actuator separately, then audit policies against pre-fault requests."""
     first, last = record["window"]
-    if record["window"] != run.ALL_WINDOWS[record["fault"]] or len(record["steps"]) < last:
+    if expected_window is None:
+        expected_window = run.ALL_WINDOWS[record["fault"]]
+    minimum = first if allow_early_finish and record.get("reason") == "agent_finished" else last
+    if record["window"] != expected_window or len(record["steps"]) < minimum:
         raise ValueError("Incorrect or incomplete fault window")
     steps = []
     for i, step in enumerate(record["steps"], 1):
         request = step["requested"]
         if (not lab.valid_action(request) or not lab.valid_action(step["action"])
-                or run.actuate(request, record["fault"], i) != step["action"]):
+                or run.actuate(request, record["fault"], i, window=expected_window) != step["action"]):
             raise ValueError(f"Unexpected actuation at {i}")
         steps.append(dict(step, action=request))
     if record["steps"][first - 1]["action"] == steps[first - 1]["action"]:

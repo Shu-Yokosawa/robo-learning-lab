@@ -55,6 +55,7 @@ GRASP_FAULTS ?= artifacts/grasp-faults-01
 GRASP_HEIGHT ?= artifacts/grasp-height-01
 DROP_RECOVERY ?= artifacts/drop-recovery-01
 APPROACH_RELEASE ?= artifacts/approach-release-01
+APPROACH_HOLDOUT ?= artifacts/approach-holdout-01
 WAIT_REGRASP ?= artifacts/wait-$(if $(filter wait,$(WAIT_MODE)),regrasp,$(WAIT_MODE))-01
 
 .PHONY: smolvla-setup smolvla-infer rua-mock
@@ -238,3 +239,13 @@ approach-release:
 
 approach-release-review:
 	$(SIM)/python -u src/lab/approach_review.py "$(APPROACH_RELEASE)" "$(DROP_RECOVERY)"
+
+.PHONY: approach-holdout approach-holdout-resume approach-holdout-review
+approach-holdout:
+	HF_HUB_OFFLINE=1 $(SIM)/python -u src/lab/approach_holdout.py "$(APPROACH_HOLDOUT)" < /dev/null
+
+approach-holdout-resume:
+	HF_HUB_OFFLINE=1 $(SIM)/python -u src/lab/approach_holdout.py "$(APPROACH_HOLDOUT)" --resume < /dev/null
+
+approach-holdout-review:
+	$(SIM)/python -u src/lab/approach_holdout_review.py "$(APPROACH_HOLDOUT)" "$(WAIT_HOLDOUT)"

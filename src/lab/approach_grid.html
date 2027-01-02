@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>落下後の復旧を配置別に見る | LIBERO-Spatial 03</title>
+<style>
+  body { margin: 2rem auto; max-width: 960px; padding: 0 16px; background: #10191d;
+         color: #f0f5f6; font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+  h1 { font-size: 1.35rem; margin: 0 }
+  p, small { color: #afc4cc; font-size: .9rem }
+  main { display: grid; gap: 16px; grid-template-columns: repeat(3,minmax(0,1fr)) }
+  @media (max-width: 660px) { main { grid-template-columns: repeat(2,minmax(0,1fr)) } }
+  img { display: block; width: 100%; margin: 6px 0; border-radius: 6px; background: #24363d }
+  a { color: #80e0c7 }
+  nav { position: sticky; top: 0; background: #10191d; padding: 12px 0; display: flex;
+        flex-wrap: wrap; gap: 10px; align-items: center }
+  button, select { padding: 6px; font: inherit; border: none; border-radius: 5px; cursor: pointer }
+  button { background: #80e0c7; color: #10191d }
+  input { flex: 1; min-width: 140px; accent-color: #80e0c7 }
+</style>
+<header>LIBERO-SPATIAL / 03　配置 22〜30</header>
+<h1>運搬中の強制開放と復旧</h1>
+<p>各配置で最初に強制開放した操作を 0 にそろえています。終了後は最終画像を保持します。配置番号から指令と手先位置を確認できます。</p>
+<nav>
+  <button id="play">再生</button>
+  <button id="reset">外乱の直前</button>
+  <select id="camera" aria-label="カメラ"><option value="front">正面</option><option value="wrist">手首</option></select>
+  <input id="time" type="range" aria-label="強制開放からの操作数">
+  <output id="counter"></output>
+</nav>
+<main></main>
+<script>
+  const rows = __ROWS__;
+  const get = id => document.getElementById(id);
+  const play = get("play"), slider = get("time"), camera = get("camera");
+  slider.min = -Math.min(...rows.map(r => r.first));
+  slider.max = Math.max(...rows.map(r => r.steps - r.first));
+  const cards = rows.map(r => {
+    const path = "state-" + r.state + "/";
+    const card = document.createElement("article");
+    document.querySelector("main").append(card);
+    const add = (tag, text) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      card.append(node);
+      return node;
+    };
+    add("a", "配置 " + r.state + " ↗").href = path + "replay.html";
+    add("small", r.success ? (r.last_20_on_plate ? "　成功・安定" : "　成功・不安定") : "　未達");
+    const image = add("img", ""), caption = add("div", "");
+    image.alt = "配置 " + r.state;
+    if (r.success) add("a", "開放検査 ↗").href = path + "release/rollout.mp4";
+    const events = [[0, "外乱前"], [r.first, "強制開放"], [r.physical_loss, "落下"],
+      [r.detected, "落下検出"], [r.drop_retry, "再推論"], [r.relift, "上昇を観測"],
+      [r.sustained_relift == null ? null : r.sustained_relift + 4, "5 操作保持"],
+      [r.approach_after, "配置補正"], [r.release_request, "開放"]]
+      .filter(([i]) => i != null).sort((a,b) => a[0] - b[0]);
+    return offset => {
+      const i = Math.min(r.steps, r.first + offset);
+      image.src = path + camera.value + "-" + String(i).padStart(3,"0") + ".png";
+      caption.textContent = i + " ／ " + events.filter(([step]) => step <= i).at(-1)[1]
+        + (i === r.steps ? "・終了" : "");
+    };
+  });
+  function show(offset) {
+    slider.value = offset;
+    get("counter").textContent = (offset > 0 ? "+" : "") + offset + " 操作";
+    cards.forEach(draw => draw(offset));
+  }
+  let timer;
+  function stop() { clearInterval(timer); timer = null; play.textContent = "再生"; }
+  slider.oninput = camera.onchange = () => { stop(); show(+slider.value); };
+  get("reset").onclick = () => { stop(); show(-1); };
+  play.onclick = () => {
+    if (timer) return stop();
+    if (slider.value === slider.max) show(-1);
+    play.textContent = "停止";
+    timer = setInterval(() => {
+      show(+slider.value + 1);
+      if (slider.value === slider.max) stop();
+    }, 260);
+  };
+  show(-1);
+</script>
+</html>
